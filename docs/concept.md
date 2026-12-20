@@ -21,7 +21,7 @@
 | 형태 | `app/index.html` 한 파일(화면·효과·동작 전부) + `app/config.js`(가게 정보·시트 주소) + `app/menu.csv`(예시 메뉴) + `app/photos/*.jpg`. 빌드 단계 없음 |
 | 외부 라이브러리 | 없음 (JavaScript 라이브러리 0개) |
 | 글꼴 | Pretendard 1.3.9 `https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css`, Fraunces(Google Fonts) `https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap` |
-| 메뉴 데이터 | 1순위: 구글 시트 (`config.js`의 `SHEET_ID`가 있으면 `https://docs.google.com/spreadsheets/d/<SHEET_ID>/gviz/tq?tqx=out:csv&sheet=menu`를 읽는다. 시트는 "링크가 있는 모든 사용자: 뷰어"로 공유). 2순위: `app/menu.csv` (`SHEET_ID`가 비었거나 시트를 못 읽으면). 두 곳 모두 아래 6절의 같은 칸 구성 |
+| 메뉴 데이터 | 1순위: 구글 시트 (`config.js`의 `SHEET_ID`가 있으면 `https://docs.google.com/spreadsheets/d/<SHEET_ID>/gviz/tq?tqx=out:csv`로 **첫 번째 탭**을 읽는다(탭 이름 상관없음). 시트는 "링크가 있는 모든 사용자: 뷰어"로 공유). 2순위: `app/menu.csv` (`SHEET_ID`가 비었거나 시트를 못 읽으면). 두 곳 모두 아래 6절의 같은 칸 구성 |
 | 브라우저 저장소 | `localStorage` 키 `gn-menu-lang` (값 `ko` 또는 `en`), `sessionStorage` 키 `gn-menu-cart` (값 `{"메뉴 이름": 수량}` JSON. 탭을 닫으면 지워진다) |
 | 화면 기준 | 모바일 390×844. 폭 480px 넘는 화면에서는 가운데 480px 폭으로 보인다 |
 | 배포 | Netlify Drop (`app` 폴더를 끌어다 놓기). 메뉴 내용은 시트에서 바뀌므로 다시 올리는 건 사진을 바꿀 때만 |
@@ -49,7 +49,7 @@
 | 시트 반영 | 사장님이 시트에서 가격·품절·표시를 고친 뒤 손님이 메뉴판을 새로 열거나 다시 화면으로 돌아오면 | 바뀐 내용이 보인다 (다시 배포하지 않음). 페이지를 다시 보이게 할 때(`visibilitychange`)도 다시 읽는다 |
 | 언어 전환 | 헤더의 "EN" | 메뉴 이름·설명·카테고리·모든 문구가 영어로. 영어 칸이 빈 메뉴는 한국어를 그대로 보여 준다. 고른 언어는 다음에 열어도 유지 |
 | 담기 | 상세의 "담기" | 상세가 닫히고 메뉴 사진의 작은 원(지름 48px)이 담기 바로 0.6초 동안 날아간다. "담았어요"("Added") 알림이 1.5초. 담기 바의 금액이 0.4초 동안 숫자가 올라가며 바뀐다 |
-| 품절 표시 | 시트의 `품절` 칸에 `O` | 목록·추천 카드 사진 흑백 + "품절", 담기 불가 |
+| 품절 표시 | 시트의 `품절` 칸에 `O` (`o`, 숫자 `0`, `○`, `품절`도 같은 뜻) | 목록·추천 카드 사진 흑백 + "품절", 담기 불가 |
 | 추천 표시 | 시트의 `표시` 칸에 `BEST` 또는 `NEW` | 배지가 붙는다. `BEST`는 "오늘의 추천"에도 나온다 |
 | 시트를 못 읽을 때 | 주소가 틀렸거나 공유가 꺼져 있으면 | 화면은 `app/menu.csv`로 그대로 열린다. 콘솔에 "시트를 못 읽어서 menu.csv를 보여 줘요" 한 줄 |
 
@@ -68,7 +68,7 @@
 | 가격 | 4500 | 숫자만 (쉼표·"원" 없이) |
 | 사진 | americano.jpg | `app/photos/` 안의 파일 이름. 비우면 사진 자리에 연한 베이지 칸 |
 | 표시 | BEST | `BEST`, `NEW` 또는 빈칸 |
-| 품절 | O | `O`면 품절, 빈칸이면 판매 중 |
+| 품절 | O | `O`면 품절, 빈칸이면 판매 중. `o`, 숫자 `0`, `○`, `품절`도 품절로 본다 |
 
 예시 메뉴 12개 (`app/menu.csv`, 가게 "그냥카페"는 가짜 예시):
 

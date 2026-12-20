@@ -210,13 +210,14 @@
       desc: col(r, '설명'), descEn: col(r, '영어 설명'),
       price: parseInt(col(r, '가격').replace(/[^\d]/g, ''), 10) || 0,
       photo: col(r, '사진'), tag: col(r, '표시').toUpperCase(),
-      sold: col(r, '품절').toUpperCase() === 'O',
+      // 영문 O·o, 숫자 0, ○, "품절" 모두 품절로 본다 (시트에서 O와 0을 헷갈리기 쉬워서)
+      sold: ['O', '0', '○', '품절'].includes(col(r, '품절').trim().toUpperCase()),
     })).filter((it) => it.name && it.cat);
   }
   async function load() {
     if (CFG.SHEET_ID) {
       try {
-        const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&sheet=menu&t=${Date.now()}`;
+        const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&t=${Date.now()}`; // 첫 번째 탭을 읽는다 (탭 이름 상관없음)
         const res = await fetch(url, { cache: 'no-store' });
         if (!res.ok) throw new Error(res.status);
         const list = toItems(await res.text());
