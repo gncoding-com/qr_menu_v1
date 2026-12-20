@@ -11,9 +11,9 @@
 | 01 | 기본 메뉴판 (예시 메뉴 12개, 한/영, 담기 메모) | [plans/01-basic-menu.md](plans/01-basic-menu.md) | 완료 (테스트 10개 통과, 3개는 고친 뒤 통과) |
 | 02 | 내 구글 시트 연결 (첫 번째 탭 읽기, 품절 입력 넉넉하게) | [plans/02-google-sheet.md](plans/02-google-sheet.md) | 완료 (테스트 6개 통과, 시트 반영은 몇 초 안) |
 | 03 | 시트 칸으로 언어 늘리기 (`이름_ja` 칸, `문구` 탭) | [plans/03-languages.md](plans/03-languages.md) | 완료 (테스트 7개 통과, 2개는 고친 뒤 통과) |
-| 04 | `/admin` 메뉴 관리 화면 (Apps Script + 비밀번호로 시트 직접 고치기) | [plans/04-admin.md](plans/04-admin.md) | 실제 시트 저장(04-7) 확인 전. 흉내 환경 테스트 04-1~04-6 통과, 실제 웹 앱 연결·비밀번호 확인 통과 |
+| 04 | `/admin` 메뉴 관리 화면 (Apps Script + 비밀번호로 시트 직접 고치기) | [plans/04-admin.md](plans/04-admin.md) | 완료 (테스트 8개 통과, 04-6은 녹화 도구를 고친 뒤 통과, 04-7은 실제 시트로 사용자 확인) |
 | 05 | 파일을 더블클릭해서 열었을 때 안내 보여 주기 | [plans/05-file-open.md](plans/05-file-open.md) | 완료 (테스트 3개 통과) |
-| 06 | 빈 시트에 예시 메뉴 자동으로 채우기 · 시트 공유 없이 읽기 | [plans/06-empty-sheet.md](plans/06-empty-sheet.md) | 실제 다시 배포 후 확인(06-5·06-6) 전. 흉내 환경 테스트 06-1~06-4 통과 |
+| 06 | 빈 시트에 예시 메뉴 자동으로 채우기 · 시트 공유 없이 읽기 | [plans/06-empty-sheet.md](plans/06-empty-sheet.md) | 완료 (06-6 실제 시트로 통과. 빈 첫 탭 채우기는 흉내 환경에서만 확인) |
 
 - 최종 결과물: `app/index.html` (+ `app/config.js`, `app/menu.csv`, `app/texts.csv`, `app/photos/`, `app/admin/index.html`), 시트에 붙여 넣는 `apps-script/Code.gs`
 - 최종 완성 화면: `screens/final.png`
