@@ -1,0 +1,10 @@
+# 패키징 결과 (zip)
+dist/
+# 영상 녹화·렌더링 중간 산출물
+.capture/demo.webm
+node_modules/
+# 원본 프롬프트 기록 (개인 정보가 섞일 수 있어 공개 저장소에 올리지 않는다. 정리본은 docs/prompts.md)
+.capture/
+# 비밀 값
+.env
+.env.*

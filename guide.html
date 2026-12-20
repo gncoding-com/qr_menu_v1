@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가게 모바일 메뉴판 따라 만들기 — 그냥코딩</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0E0F12; --surface: #1A1C21; --surface-2: #16181C; --border: #2A2C33; --line: #3A3D45;
+    --text: #F5F5F0; --muted: #A3A6AD; --dim: #7D8088; --accent: #C8FF4D; --paper: #F5F5F0; --ink: #111214;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font-family: "Noto Sans KR", system-ui, sans-serif; font-size: 17px; line-height: 1.7; word-break: keep-all; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 40px 22px 96px; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 48px; }
+  .logo { display: flex; align-items: center; gap: 12px; font-weight: 900; font-size: 20px; }
+  .logo-mark { width: 36px; height: 36px; border-radius: 10px; background: var(--accent); display: grid; place-items: center; }
+  .chip-lv { border: 1px solid var(--line); border-radius: 999px; padding: 4px 14px; font-size: 14px; color: var(--muted); }
+
+  h1 { font-size: clamp(34px, 7vw, 52px); font-weight: 900; line-height: 1.15; letter-spacing: -1.5px; margin: 0 0 16px; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { color: var(--muted); font-size: 19px; margin: 0 0 32px; }
+  h2 { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; margin: 64px 0 18px; display: flex; align-items: center; gap: 12px; }
+  h2 .num { font-family: "JetBrains Mono", monospace; font-size: 15px; font-weight: 700; color: var(--bg); background: var(--accent); border-radius: 999px; padding: 2px 12px; }
+  h3 { font-size: 19px; font-weight: 700; margin: 28px 0 8px; }
+  p { margin: 0 0 12px; }
+  a { color: var(--accent); }
+  code { font-family: "JetBrains Mono", monospace; font-size: 0.9em; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 1px 6px; }
+
+  .hero-shot { display: flex; justify-content: center; margin: 8px 0 0; }
+  .hero-shot img { width: 260px; max-width: 70%; border-radius: 28px; border: 6px solid var(--surface); box-shadow: 0 0 0 1px var(--border); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; margin: 14px 0; }
+  .steps { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+  .steps > li { counter-increment: s; position: relative; padding: 0 0 22px 52px; }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-family: "JetBrains Mono", monospace; font-weight: 700; font-size: 15px; color: var(--accent); }
+  .steps > li strong { display: block; font-size: 18px; margin-bottom: 2px; }
+  .steps > li span { color: var(--muted); }
+
+  .tabs { display: flex; gap: 8px; margin: 18px 0 0; }
+  .tab { font: inherit; font-size: 15px; font-weight: 700; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; cursor: pointer; }
+  .tab[aria-selected="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); }
+  .panel[hidden] { display: none; }
+
+  .prompt { position: relative; background: var(--paper); color: var(--ink); border-radius: 14px; padding: 20px 22px; margin: 12px 0; }
+  .prompt pre { margin: 0; white-space: pre-wrap; word-break: keep-all; font-family: "Noto Sans KR", sans-serif; font-size: 16px; line-height: 1.65; font-weight: 500; }
+  .copy { position: absolute; top: 12px; right: 12px; font: inherit; font-size: 14px; font-weight: 700; color: var(--bg); background: var(--accent); border: 0; border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+  .prompt.has-copy pre { padding-right: 76px; }
+
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 16px; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--dim); font-weight: 500; font-size: 14px; }
+  td:first-child { white-space: nowrap; }
+
+  .note { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--muted); margin: 16px 0; }
+  .icon { width: 20px; height: 20px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  footer { margin-top: 80px; color: var(--dim); font-size: 14px; text-align: center; }
+
+  @media (max-width: 520px) {
+    body { font-size: 16px; }
+    td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="logo">
+    <span class="logo-mark"><svg class="icon" viewBox="0 0 24 24" style="color:#0E0F12"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg></span>
+    그냥코딩
+  </div>
+  <span class="chip-lv mono">Lv.2</span>
+</header>
+
+<h1>가게 모바일 메뉴판,<br><em>똑같이 만들기</em></h1>
+<p class="lead">{{한 줄 소개}} 영상에서 본 결과물을, 코딩을 몰라도 AI에게 그대로 시켜서 만들 수 있어요.</p>
+<div class="hero-shot"><img src="docs/screens/final.png" alt="완성 화면"></div>
+
+<h2><span class="num">01</span>준비물</h2>
+<div class="card">
+  <ul>
+    <li>컴퓨터 (Windows 또는 Mac)</li>
+    <li>Claude 유료 요금제 계정 (Claude Code를 쓰려면 필요해요. 요금제는 <a href="https://claude.com/pricing" target="_blank" rel="noopener">claude.com/pricing</a>에서 확인하세요)</li>
+    <li>Claude 데스크톱 앱 — <a href="https://claude.com/download" target="_blank" rel="noopener">claude.com/download</a>에서 설치</li>
+    <li>이 압축 파일 하나</li>
+  </ul>
+  <p class="note">그 밖에 따로 설치할 것은 없어요. 설치가 필요한 순간이 오면 AI가 먼저 물어봐요.</p>
+</div>
+
+<h2><span class="num">02</span>만드는 순서</h2>
+<ol class="steps">
+  <li><strong>압축 풀기</strong><span>Windows는 zip 파일을 마우스 오른쪽 버튼으로 눌러 "압축 풀기", Mac은 더블클릭하세요. 바탕화면처럼 찾기 쉬운 곳에 풀어 두세요.</span></li>
+  <li><strong>Claude 앱에서 폴더 열기</strong><span>Claude 데스크톱 앱을 열고 위쪽의 <b>Code</b> 탭을 누른 뒤, 방금 압축을 푼 폴더를 선택하세요.</span></li>
+  <li><strong>시작 프롬프트 붙여 넣기</strong><span>폴더 안의 <code>starting_prompt.md</code>를 열어 내용을 전부 복사해 입력창에 붙여 넣고 보내세요. 아래 박스의 "복사" 버튼을 눌러도 돼요.</span></li>
+  <li><strong>지켜보며 대답하기</strong><span>AI가 기획서를 한 회차씩 따라 만들고, 실제 화면까지 열어 테스트한 결과를 표로 보여줘요. 무언가 허락을 물어보면 내용을 읽고 대답하세요.</span></li>
+  <li><strong>완성 확인</strong><span>마지막에 AI가 완성 화면을 열어 보여주고, 영상 속 화면과 다른 점이 있는지 알려줘요.</span></li>
+</ol>
+
+<h3>시작 프롬프트</h3>
+<div class="prompt has-copy"><button class="copy" type="button">복사</button><pre><!--STARTING_PROMPT--></pre></div>
+
+<div class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true" data-panel="p-app">앱으로 할 때</button>
+  <button class="tab" role="tab" aria-selected="false" data-panel="p-term">터미널로 할 때</button>
+</div>
+<div class="card panel" id="p-app">
+  <p>위 순서 그대로 하면 돼요. 앱이 가장 쉬워요.</p>
+</div>
+<div class="card panel" id="p-term" hidden>
+  <p>터미널이 익숙하다면 Claude Code를 설치한 뒤(<a href="https://code.claude.com" target="_blank" rel="noopener">code.claude.com</a>), 압축을 푼 폴더에서 아래처럼 실행하고 시작 프롬프트를 붙여 넣으세요.</p>
+  <p><code>cd 압축을-푼-폴더</code> 다음 <code>claude</code></p>
+</div>
+
+<h2><span class="num">03</span>완성된 결과물 쓰는 법</h2>
+<div class="card">
+  {{결과물 사용법: 무엇을 누르면 무엇이 되는지, 내 정보로 바꾸는 방법}}
+</div>
+
+<h2><span class="num">04</span>휴대폰에서 보기 · 링크로 공유하기</h2>
+<div class="card">
+  {{배포 방법을 비개발자 기준으로 단계별로. 예: Netlify Drop에 app 폴더를 끌어다 놓기 → 주소 복사 → 카톡으로 보내기}}
+</div>
+<p class="note">배포는 "가게 오픈"이에요. 내 컴퓨터에만 있던 화면을 누구나 주소로 들어올 수 있게 여는 거예요.</p>
+
+<h2><span class="num">05</span>막혔을 때 이렇게 물어보세요</h2>
+<p>Claude에게 아래 문장을 그대로 붙여 넣으세요.</p>
+<table>
+  <thead><tr><th>이런 상황이면</th><th>이렇게 물어보세요</th></tr></thead>
+  <tbody>
+    <tr><td>중간에 멈췄어요</td><td>"docs/plan.md 회차 목록과 각 기획서의 테스트 결과를 보고 몇 회차까지 끝났는지 확인한 뒤, 남은 회차를 이어서 진행해줘."</td></tr>
+    <tr><td>내 정보로 바꾸고 싶어요</td><td>"이름, 날짜 같은 내용을 내 정보로 바꾸고 싶어. 새 회차 기획서를 먼저 쓰고, 나한테 필요한 정보를 물어봐줘."</td></tr>
+    <tr><td>영상과 화면이 달라요</td><td>"완성 화면을 docs/screens/final.png, docs/concept.md와 비교해서 다른 점을 전부 찾아 고쳐줘."</td></tr>
+    <tr><td>오류 메시지가 나왔어요</td><td>"방금 나온 오류가 무슨 뜻인지 쉽게 설명하고, 고친 다음 그 단계의 테스트를 다시 해줘."</td></tr>
+    {{결과물별 "막혔을 때" 행 — docs/prompts.md의 표와 같게}}
+  </tbody>
+</table>
+
+<h2><span class="num">06</span>폴더 안에 든 것</h2>
+<table>
+  <thead><tr><th>파일</th><th>내용</th></tr></thead>
+  <tbody>
+    <tr><td><code>starting_prompt.md</code></td><td>AI에게 붙여 넣는 시작 프롬프트</td></tr>
+    <tr><td><code>docs/plan.md</code></td><td>전체 기획서 — 회차 목록</td></tr>
+    <tr><td><code>docs/plans/</code></td><td>회차별 기획서 — 구현 내용, 테스트 시나리오, 완료 조건, 테스트 결과</td></tr>
+    <tr><td><code>docs/evidence/</code></td><td>테스트할 때 찍은 실제 화면</td></tr>
+    <tr><td><code>docs/prompts.md</code></td><td>영상에서 실제로 쓴 프롬프트 전부</td></tr>
+    <tr><td><code>docs/concept.md</code></td><td>컨셉과 디자인 가이드 (색, 글꼴, 문구, 배치)</td></tr>
+    <tr><td><code>docs/mockup.html</code></td><td>화면 목업</td></tr>
+    <tr><td><code>docs/screens/</code></td><td>최종 완성 화면</td></tr>
+    <tr><td><code>CLAUDE.md</code></td><td>AI가 지킬 규칙과 개발 대전제 (건드리지 않아도 돼요)</td></tr>
+  </tbody>
+</table>
+
+<footer>그냥코딩 · 다음 결과물 아이디어는 릴스 댓글로 받아요</footer>
+</div>
+
+<script>
+  document.querySelectorAll('.tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tab').forEach(function (t) {
+        var on = t === tab;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        document.getElementById(t.dataset.panel).hidden = !on;
+      });
+    });
+  });
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
+    return Promise.resolve();
+  }
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.parentElement.querySelector('pre').textContent.trim();
+      copyText(text).then(function () {
+        btn.textContent = '복사됨';
+        setTimeout(function () { btn.textContent = '복사'; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>
