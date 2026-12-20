@@ -1,4 +1,4 @@
-카테고리,영어 카테고리,이름,영어 이름,설명,영어 설명,가격,사진,표시,품절
+카테고리_ko,카테고리_en,이름_ko,이름_en,설명_ko,설명_en,가격,사진,표시,품절
 커피,Coffee,아메리카노,Americano,고소한 견과류 향의 기본 커피,Our house blend with nutty notes,4500,americano.jpg,BEST,
 커피,Coffee,카페라떼,Caffè Latte,부드러운 우유와 에스프레소,Espresso with silky steamed milk,5000,latte.jpg,,
 커피,Coffee,바닐라빈 라떼,Vanilla Bean Latte,직접 만든 바닐라빈 시럽,House-made vanilla bean syrup,5800,vanilla-latte.jpg,NEW,

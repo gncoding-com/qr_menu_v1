@@ -23,7 +23,7 @@
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
   /* 1. 헤더 */
-  .hdr { position: sticky; top: 0; z-index: 20; height: var(--head); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: rgba(247, 241, 232, .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .hdr { position: sticky; top: 0; z-index: 20; height: var(--head); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; background: rgba(247, 241, 232, .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
   .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .logo { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 50%; background: var(--ink); color: var(--bg); font: 600 18px Fraunces, serif; display: grid; place-items: center; }
   .brand b { display: block; font-size: 17px; font-weight: 700; }
@@ -31,6 +31,8 @@
   .lang { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
   .lang button { font: 600 12px Fraunces, serif; padding: 5px 10px; border-radius: 999px; color: var(--sub); transition: background .2s, color .2s; }
   .lang button.on { background: var(--ink); color: var(--bg); }
+  .lang select { font: 600 12px Fraunces, serif; color: var(--ink); background: none; border: 0; padding: 5px 6px; border-radius: 999px; }
+  .lang[hidden] { display: none; }
 
   /* 2. 오늘의 추천 */
   .sec { font-size: 20px; font-weight: 700; padding: 14px 20px 12px; }
@@ -119,7 +121,7 @@
 
 <header class="hdr">
   <div class="brand"><div class="logo">G</div><div><b id="shop-name"></b><small id="shop-sub"></small></div></div>
-  <div class="lang" role="group" aria-label="언어"><button id="lang-ko" type="button">KO</button><button id="lang-en" type="button">EN</button></div>
+  <div class="lang" id="lang" role="group" aria-label="Language"></div>
 </header>
 
 <section id="picks-wrap"><h2 class="sec" id="picks-title"></h2><div class="picks" id="picks"></div></section>
@@ -162,18 +164,31 @@
 <script>
 (() => {
   const CFG = window.MENU_CONFIG || {};
-  const T = {
-    ko: { picks: '오늘의 추천', sold: '품절', soldBtn: '품절이에요', add: '담기', added: '담았어요', view: '보기', list: '담은 메뉴', total: '합계',
-          bar: (n, p) => `담은 메뉴 ${n}개 · ${p}`, hint: '이 화면을 직원에게 보여 주세요. 주문은 카운터에서 해 주세요.', clear: '모두 비우기',
-          note: '가격과 품절은 매장 사정에 따라 바뀔 수 있어요.', price: (n) => `${n.toLocaleString('ko-KR')}원` },
-    en: { picks: "Today's Picks", sold: 'Sold out', soldBtn: 'Sold out', add: 'Add', added: 'Added', view: 'View', list: 'My list', total: 'Total',
-          bar: (n, p) => `${n} item${n === 1 ? '' : 's'} · ${p}`, hint: 'Show this screen to our staff. Please order at the counter.', clear: 'Clear all',
-          note: 'Prices and availability may change.', price: (n) => `₩${n.toLocaleString('en-US')}` },
+  // 화면 문구 기본값 (시트의 '문구' 탭이나 texts.csv가 없을 때). 항목 이름은 '문구' 탭의 '항목' 칸과 같다
+  const DEF = {
+    ko: { '가게 이름': '그냥카페', '영업시간': '매일 10:00 – 22:00', '추천 제목': '오늘의 추천', '품절': '품절', '품절 버튼': '품절이에요',
+          '담기': '담기', '담았어요': '담았어요', '보기': '보기', '담은 메뉴': '담은 메뉴', '합계': '합계',
+          '담기 바': '담은 메뉴 {개수}개 · {금액}', '담기 바 (1개)': '담은 메뉴 1개 · {금액}',
+          '직원 안내': '이 화면을 직원에게 보여 주세요. 주문은 카운터에서 해 주세요.', '모두 비우기': '모두 비우기',
+          '아래 안내': '가격과 품절은 매장 사정에 따라 바뀔 수 있어요.', '가격': '{숫자}원' },
+    en: { '가게 이름': 'GNYANG CAFE', '영업시간': 'Daily 10:00 – 22:00', '추천 제목': "Today's Picks", '품절': 'Sold out', '품절 버튼': 'Sold out',
+          '담기': 'Add', '담았어요': 'Added', '보기': 'View', '담은 메뉴': 'My list', '합계': 'Total',
+          '담기 바': '{개수} items · {금액}', '담기 바 (1개)': '1 item · {금액}',
+          '직원 안내': 'Show this screen to our staff. Please order at the counter.', '모두 비우기': 'Clear all',
+          '아래 안내': 'Prices and availability may change.', '가격': '₩{숫자}' },
   };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  let lang = localStorage.getItem('gn-menu-lang') === 'en' ? 'en' : 'ko';
+  let langs = ['ko', 'en'];       // 메뉴 탭의 '이름_xx' 칸 순서
+  let texts = {};                 // { 언어: { 항목: 문구 } } ('문구' 탭 / texts.csv)
+  let lang = localStorage.getItem('gn-menu-lang') || 'ko';
+  // 문구 찾는 순서: 지금 언어 → 영어 → 첫 번째 언어 (각각 시트 문구 → 기본값)
+  const TX = (k, lg = lang) => {
+    for (const l of [lg, 'en', langs[0]]) { const v = (texts[l] && texts[l][k]) || (DEF[l] && DEF[l][k]); if (v) return v; }
+    return '';
+  };
+  const fill = (s, m) => s.replace(/\{(개수|금액|숫자)\}/g, (_, k) => m[k] ?? '');
   let cart = {};
   try { cart = JSON.parse(sessionStorage.getItem('gn-menu-cart') || '{}') || {}; } catch { cart = {}; }
   let items = [];
@@ -199,86 +214,134 @@
     if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
     return rows.filter((r) => r.some((v) => v.trim() !== ''));
   }
+  // 글자 칸: '이름_ko'처럼 끝에 언어 코드. 예전 칸 제목('이름', '영어 이름' …)도 읽는다
+  const OLD = { '카테고리': ['cat', 'ko'], '영어 카테고리': ['cat', 'en'], '이름': ['name', 'ko'], '영어 이름': ['name', 'en'], '설명': ['desc', 'ko'], '영어 설명': ['desc', 'en'] };
+  const FIELD = { '카테고리': 'cat', '이름': 'name', '설명': 'desc' };
+  const colInfo = (h) => {
+    if (OLD[h]) return OLD[h];
+    const m = h.match(/^(카테고리|이름|설명)_([A-Za-z]{2,3}(?:-[A-Za-z0-9]+)?)$/);
+    return m ? [FIELD[m[1]], m[2].toLowerCase()] : null;
+  };
   function toItems(text) {
     const rows = parseCSV(text);
-    if (rows.length < 2) return [];
+    if (rows.length < 2) return null;
     const head = rows[0].map((h) => h.trim());
+    const info = head.map(colInfo);
+    const ls = [];
+    info.forEach((x) => { if (x && x[0] === 'name' && !ls.includes(x[1])) ls.push(x[1]); });
+    if (!ls.length) return null;
     const col = (r, name) => { const i = head.indexOf(name); return i < 0 ? '' : (r[i] || '').trim(); };
-    return rows.slice(1).map((r) => ({
-      cat: col(r, '카테고리'), catEn: col(r, '영어 카테고리'),
-      name: col(r, '이름'), nameEn: col(r, '영어 이름'),
-      desc: col(r, '설명'), descEn: col(r, '영어 설명'),
-      price: parseInt(col(r, '가격').replace(/[^\d]/g, ''), 10) || 0,
-      photo: col(r, '사진'), tag: col(r, '표시').toUpperCase(),
-      // 영문 O·o, 숫자 0, ○, "품절" 모두 품절로 본다 (시트에서 O와 0을 헷갈리기 쉬워서)
-      sold: ['O', '0', '○', '품절'].includes(col(r, '품절').trim().toUpperCase()),
-    })).filter((it) => it.name && it.cat);
+    const list = rows.slice(1).map((r) => {
+      const t = {};
+      ls.forEach((l) => { t[l] = { cat: '', name: '', desc: '' }; });
+      info.forEach((x, i) => { if (x && t[x[1]]) t[x[1]][x[0]] = (r[i] || '').trim(); });
+      return {
+        t, key: t[ls[0]].name, cat: t[ls[0]].cat,
+        price: parseInt(col(r, '가격').replace(/[^\d]/g, ''), 10) || 0,
+        photo: col(r, '사진'), tag: col(r, '표시').toUpperCase(),
+        // 영문 O·o, 숫자 0, ○, "품절" 모두 품절로 본다 (시트에서 O와 0을 헷갈리기 쉬워서)
+        sold: ['O', '0', '○', '품절'].includes(col(r, '품절').toUpperCase()),
+      };
+    }).filter((it) => it.key && it.cat);
+    return list.length ? { langs: ls, items: list } : null;
   }
+  function toTexts(text) {
+    const rows = parseCSV(text);
+    if (!rows.length || rows[0][0].trim() !== '항목') return null;
+    const ls = rows[0].slice(1).map((h) => h.trim().toLowerCase());
+    const out = {};
+    ls.forEach((l) => { if (l) out[l] = {}; });
+    rows.slice(1).forEach((r) => { const k = (r[0] || '').trim(); ls.forEach((l, i) => { const v = (r[i + 1] || '').trim(); if (k && l && v) out[l][k] = v; }); });
+    return out;
+  }
+  const sheetURL = (tab) => `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv${tab ? '&sheet=' + encodeURIComponent(tab) : ''}&t=${Date.now()}`;
+  const getText = async (url) => { const res = await fetch(url, { cache: 'no-store' }); if (!res.ok) throw new Error(res.status); return res.text(); };
   async function load() {
+    let menu = null; let tx = null;
     if (CFG.SHEET_ID) {
       try {
-        const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(CFG.SHEET_ID)}/gviz/tq?tqx=out:csv&t=${Date.now()}`; // 첫 번째 탭을 읽는다 (탭 이름 상관없음)
-        const res = await fetch(url, { cache: 'no-store' });
-        if (!res.ok) throw new Error(res.status);
-        const list = toItems(await res.text());
-        if (list.length) return list;
-        throw new Error('empty');
+        menu = toItems(await getText(sheetURL(''))); // 첫 번째 탭 (탭 이름 상관없음)
+        if (!menu) throw new Error('empty');
+        try { tx = toTexts(await getText(sheetURL('문구'))); } catch (e) { tx = null; } // '문구' 탭이 없으면 texts.csv
       } catch (e) {
+        menu = null;
         console.warn('시트를 못 읽어서 menu.csv를 보여 줘요');
       }
     }
-    const res = await fetch('menu.csv', { cache: 'no-store' });
-    return toItems(await res.text());
+    if (!menu) menu = toItems(await getText('menu.csv')) || { langs: ['ko', 'en'], items: [] };
+    if (!tx) { try { tx = toTexts(await getText('texts.csv')); } catch (e) { tx = null; } }
+    return { ...menu, texts: tx || {} };
   }
 
   // ---- 화면 그리기 ----
-  const L = (it, k) => (lang === 'en' && it[k + 'En']) ? it[k + 'En'] : it[k];
-  const price = (n) => T[lang].price(n);
+  const L = (it, k) => (it.t[lang] && it.t[lang][k]) || (it.t.en && it.t.en[k]) || it.t[langs[0]][k];
+  const price = (n) => fill(TX('가격'), { 숫자: n.toLocaleString('en-US') });
+  // '담기 바 (1개)'는 지금 언어에 있을 때만 쓴다 (없으면 그 언어의 '담기 바')
+  const own = (k) => (texts[lang] && texts[lang][k]) || (DEF[lang] && DEF[lang][k]) || '';
+  const barText = (n, p) => (n === 1 && own('담기 바 (1개)') ? fill(own('담기 바 (1개)'), { 금액: p }) : fill(TX('담기 바'), { 개수: n, 금액: p }));
+  // 첫 번째 언어 화면에서만 이름 아래 작은 영어 이름
+  const subName = (it) => (lang === langs[0] && lang !== 'en' && it.t.en && it.t.en.name) ? it.t.en.name : '';
   const badge = (it) => (it.tag === 'BEST' || it.tag === 'NEW') ? `<span class="badge ${it.tag}">${it.tag}</span>` : '';
   // 한 번 불러온 사진은 다시 그릴 때(언어 전환 등) 흐림 효과 없이 바로 보인다
   const seen = new Set();
-  const photo = (it) => `<div class="ph" data-sold="${esc(T[lang].sold)}">${it.photo ? `<img alt="" loading="lazy" class="${seen.has(it.photo) ? 'ok' : ''}" data-p="${esc(it.photo)}" src="photos/${esc(it.photo)}">` : ''}</div>`;
+  const photo = (it) => `<div class="ph" data-sold="${esc(TX('품절'))}">${it.photo ? `<img alt="" loading="lazy" class="${seen.has(it.photo) ? 'ok' : ''}" data-p="${esc(it.photo)}" src="photos/${esc(it.photo)}">` : ''}</div>`;
   const reveal = (img) => { img.classList.add('ok'); if (img.dataset.p) seen.add(img.dataset.p); };
 
+  // 언어 버튼: 2~3개는 알약 버튼, 4개 이상은 펼침 목록
+  function renderLang() {
+    const box = $('lang');
+    if (langs.length <= 1) { box.hidden = true; return; }
+    box.hidden = false;
+    if (langs.length <= 3) {
+      box.innerHTML = langs.map((l) => `<button type="button" data-l="${esc(l)}" class="${l === lang ? 'on' : ''}">${esc(l.toUpperCase())}</button>`).join('');
+    } else {
+      box.innerHTML = `<select aria-label="Language">${langs.map((l) => `<option value="${esc(l)}"${l === lang ? ' selected' : ''}>${esc(l.toUpperCase())}</option>`).join('')}</select>`;
+    }
+  }
+  function setLang(l) {
+    lang = l; localStorage.setItem('gn-menu-lang', lang); render();
+    if ($('detail').classList.contains('show') && current) openDetail(current.key);
+  }
+  $('lang').addEventListener('click', (e) => { const b = e.target.closest('button[data-l]'); if (b) setLang(b.dataset.l); });
+  $('lang').addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') setLang(e.target.value); });
+
   function renderStatic() {
-    const t = T[lang];
     document.documentElement.lang = lang;
-    $('shop-name').textContent = lang === 'en' ? (CFG.nameEn || CFG.name || '') : (CFG.name || '');
-    $('shop-sub').textContent = `${CFG.nameEn || ''} · ${lang === 'en' ? (CFG.hoursEn || CFG.hours || '') : (CFG.hours || '')}`;
-    $('lang-ko').classList.toggle('on', lang === 'ko');
-    $('lang-en').classList.toggle('on', lang === 'en');
-    $('picks-title').textContent = t.picks;
-    $('note').textContent = t.note;
-    $('bar-view').textContent = t.view;
-    $('c-title').textContent = t.list;
-    $('c-total-l').textContent = t.total;
-    $('c-hint').textContent = t.hint;
-    $('c-clear').textContent = t.clear;
+    $('shop-name').textContent = TX('가게 이름');
+    $('shop-sub').textContent = `${TX('가게 이름', 'en')} · ${TX('영업시간')}`;
+    renderLang();
+    $('picks-title').textContent = TX('추천 제목');
+    $('note').textContent = TX('아래 안내');
+    $('bar-view').textContent = TX('보기');
+    $('c-title').textContent = TX('담은 메뉴');
+    $('c-total-l').textContent = TX('합계');
+    $('c-hint').textContent = TX('직원 안내');
+    $('c-clear').textContent = TX('모두 비우기');
   }
 
   function render() {
     renderStatic();
     cats = [];
-    items.forEach((it) => { if (!cats.find((c) => c.name === it.cat)) cats.push({ name: it.cat, en: it.catEn }); });
+    items.forEach((it) => { if (!cats.find((c) => c.name === it.cat)) cats.push({ name: it.cat, first: it }); });
 
     const best = items.filter((it) => it.tag === 'BEST');
     $('picks-wrap').hidden = !best.length;
     $('picks').innerHTML = best.map((it) => `
-      <button type="button" class="pick ${it.sold ? 'sold' : ''}" data-name="${esc(it.name)}">
+      <button type="button" class="pick ${it.sold ? 'sold' : ''}" data-name="${esc(it.key)}">
         ${photo(it)}<div class="t"><span class="nm">${esc(L(it, 'name'))}</span>${badge(it)}<div class="pr">${price(it.price)}</div></div>
       </button>`).join('');
 
     $('tabs').innerHTML = '<span class="bar-ind" id="ind"></span>' + cats.map((c, i) =>
-      `<button type="button" class="tab" data-i="${i}">${esc(lang === 'en' && c.en ? c.en : c.name)}</button>`).join('');
+      `<button type="button" class="tab" data-i="${i}">${esc(L(c.first, 'cat'))}</button>`).join('');
 
     $('list').innerHTML = cats.map((c, i) => `
       <section class="catsec" id="cat-${i}" data-i="${i}">
-        <h3 class="cat">${esc(lang === 'en' && c.en ? c.en : c.name)}</h3>
+        <h3 class="cat">${esc(L(c.first, 'cat'))}</h3>
         ${items.filter((it) => it.cat === c.name).map((it) => `
-          <button type="button" class="item ${it.sold ? 'sold' : ''}" data-name="${esc(it.name)}">
+          <button type="button" class="item ${it.sold ? 'sold' : ''}" data-name="${esc(it.key)}">
             <div class="txt">
               <span class="nm">${esc(L(it, 'name'))}</span>${badge(it)}
-              ${lang === 'ko' && it.nameEn ? `<div class="en">${esc(it.nameEn)}</div>` : ''}
+              ${subName(it) ? `<div class="en">${esc(subName(it))}</div>` : ''}
               <p class="ds">${esc(L(it, 'desc'))}</p>
               <div class="pr">${price(it.price)}</div>
             </div>
@@ -337,7 +400,7 @@
 
   // ---- 담기 ----
   const saveCart = () => sessionStorage.setItem('gn-menu-cart', JSON.stringify(cart));
-  const find = (name) => items.find((it) => it.name === name);
+  const find = (key) => items.find((it) => it.key === key);
   function cartSum() {
     let n = 0; let p = 0;
     Object.entries(cart).forEach(([name, q]) => { const it = find(name); if (it && q > 0) { n += q; p += q * it.price; } });
@@ -347,15 +410,17 @@
     const { n, p } = cartSum();
     const bar = $('cartbar');
     bar.classList.toggle('show', n > 0);
-    if (!animate || !n) { shownTotal = p; $('bar-text').textContent = T[lang].bar(n, price(p)); return; }
+    if (!animate || !n) { shownTotal = p; $('bar-text').textContent = barText(n, price(p)); return; }
     const from = shownTotal; const start = performance.now();
     const step = (now) => {
       const k = Math.min(1, (now - start) / 400);
       const v = Math.round(from + (p - from) * (1 - Math.pow(1 - k, 3)));
-      $('bar-text').textContent = T[lang].bar(n, price(v));
+      $('bar-text').textContent = barText(n, price(v));
       if (k < 1) requestAnimationFrame(step); else shownTotal = p;
     };
     requestAnimationFrame(step);
+    // 화면이 잠깐 가려져서 애니메이션이 멈춰도 0.45초 뒤엔 마지막 값이 보이게
+    setTimeout(() => { if (shownTotal !== p) { shownTotal = p; $('bar-text').textContent = barText(n, price(p)); } }, 450);
   }
   let toastT;
   function toast(msg) {
@@ -383,16 +448,16 @@
   function openSheet(id) { $('dim').classList.add('show'); $(id).classList.add('show'); $(id).scrollTop = 0; document.body.classList.add('lock'); }
   function closeSheets() { $('dim').classList.remove('show'); $('detail').classList.remove('show'); $('cart').classList.remove('show'); document.body.classList.remove('lock'); }
   function setDetailBtn() {
-    const t = T[lang]; const b = $('d-add');
+    const b = $('d-add');
     $('d-qty').textContent = qty;
-    if (current.sold) { b.disabled = true; b.textContent = t.soldBtn; }
-    else { b.disabled = false; b.textContent = `${t.add} · ${price(qty * current.price)}`; }
+    if (current.sold) { b.disabled = true; b.textContent = TX('품절 버튼'); }
+    else { b.disabled = false; b.textContent = `${TX('담기')} · ${price(qty * current.price)}`; }
   }
-  function openDetail(name) {
-    const it = find(name); if (!it) return;
+  function openDetail(key) {
+    const it = find(key); if (!it) return;
     current = it; qty = 1;
     const ph = $('d-ph');
-    ph.dataset.sold = T[lang].sold;
+    ph.dataset.sold = TX('품절');
     ph.innerHTML = it.photo ? `<img alt="" src="photos/${esc(it.photo)}">` : '';
     const img = ph.querySelector('img');
     if (img) { if (img.complete && img.naturalWidth) img.classList.add('ok'); else img.addEventListener('load', () => img.classList.add('ok'), { once: true }); }
@@ -400,7 +465,7 @@
     const bd = $('d-badge');
     bd.hidden = !(it.tag === 'BEST' || it.tag === 'NEW'); bd.className = 'badge ' + it.tag; bd.textContent = it.tag;
     $('d-name').textContent = L(it, 'name');
-    $('d-en').textContent = lang === 'ko' ? it.nameEn : '';
+    $('d-en').textContent = subName(it);
     $('d-desc').textContent = L(it, 'desc');
     $('d-price').textContent = price(it.price);
     setDetailBtn();
@@ -410,13 +475,13 @@
   $('d-plus').onclick = () => { if (qty < 99) { qty++; setDetailBtn(); } };
   $('d-add').onclick = () => {
     if (!current || current.sold) return;
-    cart[current.name] = (cart[current.name] || 0) + qty; saveCart();
+    cart[current.key] = (cart[current.key] || 0) + qty; saveCart();
     const it = current; const from = $('d-ph');
     $('cartbar').classList.add('show');
     fly(it, from);
     closeSheets();
     setTimeout(() => updateBar(true), 350);
-    toast(T[lang].added);
+    toast(TX('담았어요'));
   };
 
   function renderCart() {
@@ -456,12 +521,12 @@
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.item, .pick'); if (b) openDetail(b.dataset.name);
   });
-  $('lang-ko').onclick = () => { lang = 'ko'; localStorage.setItem('gn-menu-lang', lang); render(); if ($('detail').classList.contains('show') && current) openDetail(current.name); };
-  $('lang-en').onclick = () => { lang = 'en'; localStorage.setItem('gn-menu-lang', lang); render(); if ($('detail').classList.contains('show') && current) openDetail(current.name); };
   window.addEventListener('resize', () => setActive(active < 0 ? 0 : active, false));
 
   async function refresh() {
-    items = await load();
+    const d = await load();
+    items = d.items; langs = d.langs; texts = d.texts;
+    if (!langs.includes(lang)) lang = langs[0]; // 저장된 언어가 이 메뉴판에 없으면 첫 번째 언어
     Object.keys(cart).forEach((name) => { if (!find(name)) delete cart[name]; });
     saveCart();
     render();
