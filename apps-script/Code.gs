@@ -5,10 +5,14 @@
 // 2) [배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포
 // 3) 나온 웹 앱 URL을 app/config.js의 ADMIN_URL에 넣는다 (메뉴판도 이 주소로 메뉴를 읽어서, 시트를 공유하지 않아도 된다)
 // 빈 시트면 처음 열 때 예시 메뉴 12개와 '문구' 탭을 채운다(내용이 있으면 덮어쓰지 않음). 관리 화면은 첫 번째 탭만 고치고, 저장 전 내용을 '백업' 탭에 남긴다.
+// 사진: '사진' 칸에 셀 안 이미지를 넣거나 관리 화면에서 올리면, 내 드라이브 '메뉴판 사진' 폴더에 저장하고 링크로 공개해서 메뉴판에 보여 준다 (그래서 드라이브 권한을 묻는다)
 
 const PIN = 'admin12345'; // 기본 비밀번호. 이 코드는 공개돼 있어 누구나 아는 값이니 꼭 내 비밀번호로 바꾸세요
 const MAX_ROWS = 300;
 const MAX_CELL = 500;
+const PHOTO_URL = 'https://lh3.googleusercontent.com/d/'; // 드라이브 사진 주소 = 이것 + 파일 ID
+const PHOTO_FOLDER = '메뉴판 사진';
+const MAX_PHOTO = 4000000; // 올리는 사진(base64 글자 수) 한도, 약 3MB
 
 // ---- 예시 메뉴 (app/menu.csv · app/texts.csv와 같다. 두 파일을 고치면 이것도 같이 고친다) ----
 const EXAMPLE_MENU = [
@@ -54,7 +58,7 @@ function doGet(e) {
   if (tab === 'menu' || tab === '문구') {
     const ss = SpreadsheetApp.getActive();
     const sheet = tab === 'menu' ? menuSheet_() : ss.getSheetByName('문구');
-    const text = sheet && sheet.getLastRow() ? csv_(sheet.getDataRange().getDisplayValues()) : '';
+    const text = !sheet || !sheet.getLastRow() ? '' : csv_(tab === 'menu' ? values_() : sheet.getDataRange().getDisplayValues());
     return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.CSV);
   }
   return ContentService.createTextOutput('메뉴판 관리 주소예요. 이 주소를 config.js의 ADMIN_URL에 넣어 주세요.');
@@ -118,6 +122,7 @@ function handle_(req) {
   cache.remove('fails');
 
   if (req.action === 'load') return load_();
+  if (req.action === 'photo') return upload_(req);
   if (req.action === 'save') {
     const lock = LockService.getScriptLock();
     if (!lock.tryLock(10000)) return { ok: false, error: '다른 저장이 끝나지 않았어요. 잠시 뒤 다시 해 주세요.' };
@@ -130,8 +135,106 @@ function menuSheet_() {
   return SpreadsheetApp.getActive().getSheets()[0];
 }
 
+// 첫 번째 탭을 글자로 읽되, '사진' 칸은 사진 주소로 (셀 안 이미지는 드라이브에 복사해서)
+function values_() {
+  const sheet = menuSheet_();
+  const values = sheet.getDataRange().getDisplayValues();
+  const header = (values[0] || []).map(function (h) { return String(h).trim(); });
+  const col = header.indexOf('사진');
+  if (col < 0 || values.length < 2) return values;
+  const keys = photoKeys_(sheet, col, values.length - 1);
+  for (let i = 1; i < values.length; i++) if (keys[i - 1] !== null) values[i][col] = keys[i - 1];
+  return values;
+}
+
+// ---- 사진 ----
+function isImage_(v) { return v !== null && typeof v === 'object' && typeof v.getContentUrl === 'function'; }
+
+// '사진' 칸 n줄을 보고, 셀 안 이미지면 사진 주소를 (처음이면 드라이브에 복사), 아니면 null(글자 그대로)
+function photoKeys_(sheet, col, n) {
+  const range = sheet.getRange(2, col + 1, n, 1);
+  const raw = range.getValues();
+  const keys = raw.map(function (r) {
+    const v = r[0];
+    if (!isImage_(v)) return null;
+    const id = idOf_(v);
+    return id ? PHOTO_URL + id : undefined; // undefined = 아직 복사 안 한 사진
+  });
+  if (keys.indexOf(undefined) < 0) return keys;
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return keys.map(function (k) { return k === undefined ? '' : k; });
+  try {
+    const again = range.getValues(); // 잠금을 기다리는 동안 다른 요청이 복사했을 수 있다
+    for (let i = 0; i < n; i++) {
+      if (keys[i] !== undefined) continue;
+      const v = again[i][0];
+      if (!isImage_(v)) { keys[i] = String(v); continue; }
+      if (idOf_(v)) { keys[i] = PHOTO_URL + idOf_(v); continue; }
+      try {
+        const blob = UrlFetchApp.fetch(v.getContentUrl(), { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob();
+        const id = store_(blob, 'sheet-' + (i + 2));
+        keys[i] = PHOTO_URL + id;
+        putImage_(sheet.getRange(i + 2, col + 1), id);
+      } catch (err) {
+        keys[i] = '';
+      }
+    }
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  return keys;
+}
+
+function idOf_(img) {
+  const t = String(img.getAltTextTitle ? img.getAltTextTitle() || '' : '');
+  return t.indexOf('gn:') === 0 ? t.slice(3) : '';
+}
+
+// 칸을 드라이브 사진의 셀 안 이미지로 (대체 텍스트 제목 gn:<ID>). 안 되면 주소 글자
+function putImage_(cell, id) {
+  try {
+    cell.setValue(SpreadsheetApp.newCellImage().setSourceUrl(PHOTO_URL + id).setAltTextTitle('gn:' + id).build());
+  } catch (err) {
+    cell.setValue(PHOTO_URL + id);
+  }
+}
+
+function folder_() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('photoFolder');
+  if (saved) {
+    try { const f = DriveApp.getFolderById(saved); if (!f.isTrashed()) return f; } catch (err) { /* 지워진 폴더 → 새로 만든다 */ }
+  }
+  const f = DriveApp.createFolder(PHOTO_FOLDER);
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  props.setProperty('photoFolder', f.getId());
+  return f;
+}
+
+function store_(blob, name) {
+  const type = String(blob.getContentType() || '');
+  const ext = type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg';
+  const file = folder_().createFile(blob.setName(String(name).replace(/[\\/:*?"<>|]/g, '').slice(0, 60) + ext));
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return file.getId();
+}
+
+// 관리 화면에서 올린 사진: 드라이브에 저장하고 주소만 돌려준다 (시트는 저장하기를 눌러야 바뀐다)
+function upload_(req) {
+  const data = String(req.data || '');
+  if (!data) return { ok: false, error: '사진이 없어요.' };
+  if (data.length > MAX_PHOTO) return { ok: false, error: '사진이 너무 커요.' };
+  let bytes;
+  try { bytes = Utilities.base64Decode(data); } catch (err) { return { ok: false, error: '사진 파일만 올릴 수 있어요.' }; }
+  const type = bytes.length > 3 && bytes[0] === -1 && bytes[1] === -40 ? 'image/jpeg'
+    : bytes.length > 3 && bytes[0] === -119 && bytes[1] === 80 ? 'image/png'
+    : bytes.length > 11 && bytes[8] === 87 && bytes[9] === 69 ? 'image/webp' : '';
+  if (!type) return { ok: false, error: '사진 파일만 올릴 수 있어요.' };
+  const id = store_(Utilities.newBlob(bytes, type), req.name || 'photo');
+  return { ok: true, url: PHOTO_URL + id };
+}
+
 function read_() {
-  const values = menuSheet_().getDataRange().getDisplayValues();
+  const values = values_();
   const header = (values[0] || []).map(function (h) { return String(h).trim(); });
   const rows = values.slice(1).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
   return { header: header, rows: rows };
@@ -171,7 +274,7 @@ function save_(req) {
 
   const ss = SpreadsheetApp.getActive();
   const sheet = menuSheet_();
-  const all = sheet.getDataRange().getValues();
+  const all = values_(); // 사진 칸은 주소 글자로 (셀 안 이미지는 백업 탭에 그대로 옮기지 않는다)
   let backup = ss.getSheetByName('백업');
   if (!backup) backup = ss.insertSheet('백업', ss.getSheets().length);
   backup.clearContents();
@@ -180,6 +283,12 @@ function save_(req) {
   const last = sheet.getLastRow();
   if (last > 1) sheet.getRange(2, 1, last - 1, Math.max(sheet.getLastColumn(), width)).clearContent();
   if (clean.length) sheet.getRange(2, 1, clean.length, width).setValues(clean);
+  // 드라이브 사진 주소는 시트에서도 사진으로 보이게 셀 안 이미지로 바꾼다
+  const col = now.header.indexOf('사진');
+  if (col >= 0) clean.forEach(function (r, i) {
+    const s = String(r[col]);
+    if (s.indexOf(PHOTO_URL) === 0 && /^[\w-]+$/.test(s.slice(PHOTO_URL.length))) putImage_(sheet.getRange(i + 2, col + 1), s.slice(PHOTO_URL.length));
+  });
   SpreadsheetApp.flush();
   return { ok: true, saved: clean.length };
 }

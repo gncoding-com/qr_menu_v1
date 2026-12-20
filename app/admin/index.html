@@ -72,6 +72,10 @@
   .detail label { font-size: 12px; font-weight: 600; color: var(--sub); display: grid; gap: 5px; }
   .detail input { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; font-size: 15px; font-weight: 500; color: var(--ink); }
   .detail input:focus, .price input:focus { outline: 2px solid var(--gold); outline-offset: -1px; border-color: transparent; }
+  .upl { display: grid; gap: 6px; margin-top: -2px; }
+  .upl button { justify-self: start; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 13px; font-weight: 700; color: var(--desc); }
+  .upl button:disabled { opacity: .6; }
+  .upl small { font-size: 12px; color: var(--sub); line-height: 1.45; }
   .del { justify-self: start; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--err); }
   .add { width: 100%; height: 48px; border: 1.5px dashed #D9CBB6; border-radius: 14px; font-size: 14px; font-weight: 600; color: var(--desc); margin-bottom: 4px; }
   .add.new { margin-top: 28px; }
@@ -99,7 +103,7 @@
 
 <form class="gate" id="gate" hidden>
   <h1>메뉴 관리</h1>
-  <p>가격·품절·메뉴를 여기서 고치면 구글 시트에 바로 저장돼요.</p>
+  <p>가격·품절·메뉴·사진을 여기서 고치면 구글 시트에 바로 저장돼요.</p>
   <label for="pin">비밀번호</label>
   <input class="field" id="pin" type="password" autocomplete="current-password" required>
   <button class="primary" id="enter" type="submit">들어가기</button>
@@ -116,6 +120,7 @@
   <div class="bar" id="bar"><span id="bar-text"></span><button type="button" id="save">저장하기</button></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<input type="file" id="file" accept="image/*" hidden>
 
 <script src="../config.js"></script>
 <script>
@@ -210,6 +215,8 @@
     list.forEach((it) => { const k = val(it, C.cat).trim(); let x = g.find((y) => y.key === k); if (!x) g.push(x = { key: k, items: [] }); x.items.push(it); });
     return g;
   }
+  // 사진 칸: 파일 이름이면 ../photos/, 주소(http:// · https://)면 그대로 (10회차)
+  const photoSrc = (p) => (/^https?:\/\//i.test(p) ? p.replace(/[\s"()]/g, encodeURIComponent) : `../photos/${encodeURI(p)}`);
   const photoNames = () => [...new Set([...orig, ...list.map((x) => x.cells)].map((r) => (C.photo < 0 ? '' : String(r[C.photo] || '').trim())).filter(Boolean))].sort();
 
   function card(it, idx, n) {
@@ -219,11 +226,12 @@
     const tag = val(it, C.tag).trim().toUpperCase();
     const skip = new Set([C.price, C.tag, C.sold]);
     const fields = header.map((h, i) => (skip.has(i) ? '' : `
-      <label>${esc(h || `${i + 1}번째 칸`)}<input data-c="${i}" value="${esc(val(it, i))}"${i === C.photo ? ' list="photos"' : ''}${i === C.name ? ' data-name' : ''}></label>`)).join('');
+      <label>${esc(h || `${i + 1}번째 칸`)}<input data-c="${i}" value="${esc(val(it, i))}"${i === C.photo ? ' list="photos"' : ''}${i === C.name ? ' data-name' : ''}></label>${i === C.photo ? `
+      <div class="upl"><button type="button" data-a="upload">사진 올리기</button><small>휴대폰 사진을 골라 올려요. 저장하기를 눌러야 메뉴판에 보여요.</small></div>` : ''}`)).join('');
     return `
     <article class="card${changed(it) ? ' changed' : ''}" data-id="${it.id}">
       <div class="r1">
-        <div class="ph"${ph ? ` style="background-image:url('../photos/${encodeURI(ph).replace(/'/g, '%27')}')"` : ''}></div>
+        <div class="ph"${ph ? ` style="background-image:url('${photoSrc(ph).replace(/'/g, '%27')}')"` : ''}></div>
         <div class="nm${name ? '' : ' none'}">${esc(name || '새 메뉴')}</div>
         <div class="moves"><button type="button" class="mv" data-a="up" aria-label="위로"${idx === 0 ? ' disabled' : ''}>${UP}</button><button type="button" class="mv" data-a="down" aria-label="아래로"${idx === n - 1 ? ' disabled' : ''}>${DOWN}</button></div>
       </div>
@@ -317,7 +325,42 @@
     else if (a === 'del') { const nm = val(it, C.name).trim() || '새 메뉴'; if (!confirm(`${nm}을(를) 지울까요?`)) return; list.splice(list.indexOf(it), 1); render(); }
     else if (a === 'add') { const n = addTo(key); render(); focusName(n); }
     else if (a === 'addnew') { const n = { id: ++uid, cells: header.map(() => ''), o: null, open: true }; list.push(n); render(); focusName(n); }
+    else if (a === 'upload') { upTarget = it.id; $('file').value = ''; $('file').click(); return; }
     updateBar();
+  });
+
+  // ---- 사진 올리기 (10회차): 긴 쪽 1000px JPEG로 줄여서 Apps Script로 보내고, 받은 주소를 사진 칸에 넣는다 ----
+  let upTarget = null;
+  const MAX_SIDE = 1000;
+  async function shrink(file) {
+    let img;
+    try { img = await createImageBitmap(file); } catch (e) {
+      img = await new Promise((ok, no) => { const u = URL.createObjectURL(file); const x = new Image(); x.onload = () => ok(x); x.onerror = no; x.src = u; });
+    }
+    const w0 = img.width, h0 = img.height; const k = Math.min(1, MAX_SIDE / Math.max(w0, h0));
+    const cv = document.createElement('canvas'); cv.width = Math.round(w0 * k); cv.height = Math.round(h0 * k);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((ok) => cv.toBlob(ok, 'image/jpeg', 0.85));
+    const bin = new Uint8Array(await blob.arrayBuffer()); let s = '';
+    for (let i = 0; i < bin.length; i += 0x8000) s += String.fromCharCode.apply(null, bin.subarray(i, i + 0x8000));
+    return { data: btoa(s), w: cv.width, h: cv.height };
+  }
+  $('file').addEventListener('change', async () => {
+    const file = $('file').files[0]; const it = byId(upTarget); if (!file || !it) return;
+    const btn = () => document.querySelector(`.card[data-id="${it.id}"] [data-a="upload"]`);
+    const busy = (on) => { const b = btn(); if (b) { b.disabled = on; b.textContent = on ? '올리는 중…' : '사진 올리기'; } };
+    busy(true);
+    let pic;
+    try { pic = await shrink(file); } catch (e) { busy(false); return toast('이 사진은 열 수 없어요. JPG나 PNG로 올려 주세요.', true, 3500); }
+    let r;
+    const name = (val(it, C.name).trim() || 'photo');
+    try { r = await api({ action: 'photo', data: pic.data, name }); } catch (e) { r = { ok: false, error: '사진을 올리지 못했어요. 잠시 뒤 다시 해 주세요.' }; }
+    busy(false);
+    if (!r.ok) { if (r.code === 'pin' || r.code === 'locked' || r.code === 'setup') return toLogin(r.error); return toast(r.error || '사진을 올리지 못했어요. 잠시 뒤 다시 해 주세요.', true, 3500); }
+    it.cells[C.photo] = r.url;
+    render(); updateBar();
+    const el = document.querySelector(`.card[data-id="${it.id}"]`); if (el) el.scrollIntoView({ block: 'center' });
+    toast('사진을 올렸어요. 저장하기를 누르면 메뉴판에 보여요.', false, 3000);
   });
   $('list').addEventListener('input', (e) => {
     const el = e.target; const cardEl = el.closest('.card'); if (!cardEl) return;

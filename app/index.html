@@ -339,7 +339,9 @@
   const badge = (it) => (it.tag === 'BEST' || it.tag === 'NEW') ? `<span class="badge ${it.tag}">${it.tag}</span>` : '';
   // 한 번 불러온 사진은 다시 그릴 때(언어 전환 등) 흐림 효과 없이 바로 보인다
   const seen = new Set();
-  const photo = (it) => `<div class="ph" data-sold="${esc(TX('품절'))}">${it.photo ? `<img alt="" loading="lazy" class="${seen.has(it.photo) ? 'ok' : ''}" data-p="${esc(it.photo)}" src="photos/${esc(it.photo)}">` : ''}</div>`;
+  // 사진 칸: 파일 이름이면 photos/ 폴더, 주소(http:// · https://)면 그대로 (10회차: 시트·관리 화면에서 넣은 드라이브 사진)
+  const src = (p) => (/^https?:\/\//i.test(p) ? p : `photos/${p}`);
+  const photo = (it) => `<div class="ph" data-sold="${esc(TX('품절'))}">${it.photo ? `<img alt="" loading="lazy" class="${seen.has(it.photo) ? 'ok' : ''}" data-p="${esc(it.photo)}" src="${esc(src(it.photo))}">` : ''}</div>`;
   const reveal = (img) => { img.classList.add('ok'); if (img.dataset.p) seen.add(img.dataset.p); };
 
   // 언어 버튼: 2~3개는 알약 버튼, 4개 이상은 펼침 목록
@@ -500,7 +502,7 @@
     const top =Math.min(y0, y1) - 70; // 꼭대기: 시작·끝 중 높은 쪽보다 70px 위
     const dot = document.createElement('div'); dot.className = 'fly';
     const ball = document.createElement('div'); ball.className = 'fly-in';
-    if (it.photo) ball.style.backgroundImage = `url("photos/${it.photo.replace(/"/g, '')}")`;
+    if (it.photo) ball.style.backgroundImage = `url("${src(it.photo).replace(/"/g, '')}")`;
     dot.appendChild(ball); document.body.appendChild(dot);
     // 가로: 처음과 끝이 부드럽게
     dot.animate([{ transform: `translateX(${x0}px)` }, { transform: `translateX(${x1}px)` }],
@@ -550,7 +552,7 @@
     current = it; qty = 1;
     const ph = $('d-ph');
     ph.dataset.sold = TX('품절');
-    ph.innerHTML = it.photo ? `<img alt="" src="photos/${esc(it.photo)}">` : '';
+    ph.innerHTML = it.photo ? `<img alt="" src="${esc(src(it.photo))}">` : '';
     const img = ph.querySelector('img');
     if (img) { if (img.complete && img.naturalWidth) img.classList.add('ok'); else img.addEventListener('load', () => img.classList.add('ok'), { once: true }); }
     $('detail').classList.toggle('sold', it.sold);
