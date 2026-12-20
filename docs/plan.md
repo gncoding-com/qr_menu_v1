@@ -14,6 +14,7 @@
 | 04 | `/admin` 메뉴 관리 화면 (Apps Script + 비밀번호로 시트 직접 고치기) | [plans/04-admin.md](plans/04-admin.md) | 완료 (테스트 8개 통과, 04-6은 녹화 도구를 고친 뒤 통과, 04-7은 실제 시트로 사용자 확인) |
 | 05 | 파일을 더블클릭해서 열었을 때 안내 보여 주기 | [plans/05-file-open.md](plans/05-file-open.md) | 완료 (테스트 3개 통과) |
 | 06 | 빈 시트에 예시 메뉴 자동으로 채우기 · 시트 공유 없이 읽기 | [plans/06-empty-sheet.md](plans/06-empty-sheet.md) | 완료 (06-6 실제 시트로 통과. 빈 첫 탭 채우기는 흉내 환경에서만 확인) |
+| 07 | 메뉴를 불러오는 동안 "불러오고 있어요" 표시 (메뉴·문구 동시에 요청) | [plans/07-loading.md](plans/07-loading.md) | 완료 (테스트 7개 통과, 1개는 고친 뒤 통과) |
 
 - 최종 결과물: `app/index.html` (+ `app/config.js`, `app/menu.csv`, `app/texts.csv`, `app/photos/`, `app/admin/index.html`), 시트에 붙여 넣는 `apps-script/Code.gs`
 - 최종 완성 화면: `screens/final.png`
