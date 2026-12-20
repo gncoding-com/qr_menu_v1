@@ -1,12 +1,12 @@
 /** @OnlyCurrentDoc */
 // 위 한 줄: 이 스크립트가 붙어 있는 시트 하나만 다루겠다는 표시 (권한 허용 창에서 "이 스프레드시트만"으로 좁혀진다)
 // 메뉴판 관리 주소 — 구글 시트의 [확장 프로그램 → Apps Script]에 이 내용을 통째로 붙여 넣는다.
-// 1) 바로 아래 PIN을 내 비밀번호(4글자 이상)로 바꾸고 저장
+// 1) 9번째 줄 PIN의 기본 비밀번호 admin12345를 내 비밀번호(4글자 이상)로 바꾸고 저장 (안 바꾸면 관리 화면에 경고가 뜬다)
 // 2) [배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포
 // 3) 나온 웹 앱 URL을 app/config.js의 ADMIN_URL에 넣는다 (메뉴판도 이 주소로 메뉴를 읽어서, 시트를 공유하지 않아도 된다)
 // 빈 시트면 처음 열 때 예시 메뉴 12개와 '문구' 탭을 채운다(내용이 있으면 덮어쓰지 않음). 관리 화면은 첫 번째 탭만 고치고, 저장 전 내용을 '백업' 탭에 남긴다.
 
-const PIN = '여기에-비밀번호';
+const PIN = 'admin12345'; // 기본 비밀번호. 이 코드는 공개돼 있어 누구나 아는 값이니 꼭 내 비밀번호로 바꾸세요
 const MAX_ROWS = 300;
 const MAX_CELL = 500;
 
@@ -105,8 +105,8 @@ function doPost(e) {
 }
 
 function handle_(req) {
-  if (PIN === '여기에-비밀번호' || String(PIN).length < 4) {
-    return { ok: false, code: 'setup', error: 'Apps Script의 비밀번호를 먼저 바꿔 주세요.' };
+  if (String(PIN).length < 4) {
+    return { ok: false, code: 'setup', error: 'Apps Script의 비밀번호를 4글자 이상으로 정해 주세요.' };
   }
   const cache = CacheService.getScriptCache();
   const fails = Number(cache.get('fails') || 0);
