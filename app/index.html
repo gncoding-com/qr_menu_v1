@@ -75,6 +75,11 @@
 
   /* 5. 안내 */
   .note { font-size: 12px; color: var(--sub); text-align: center; padding: 28px 20px 120px; }
+  .filemsg { margin: 8px 20px 0; padding: 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+  .filemsg b { display: block; font-size: 16px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+  .filemsg p { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: var(--desc); }
+  .filemsg a { display: block; font-size: 14px; font-weight: 700; color: var(--gold); margin-bottom: 12px; }
+  .filemsg small { display: block; font-size: 12px; color: var(--sub); }
 
   /* 6. 담기 바 */
   .cartbar { position: fixed; z-index: 30; bottom: calc(16px + env(safe-area-inset-bottom)); left: max(20px, calc(50% - 220px)); right: max(20px, calc(50% - 220px)); height: 56px; border-radius: 16px; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; font-size: 15px; font-weight: 700; box-shadow: 0 8px 24px rgba(43, 30, 22, .25); transform: translateY(140%); visibility: hidden; transition: transform .3s var(--ease), visibility 0s linear .3s; font-variant-numeric: tabular-nums; }
@@ -268,7 +273,17 @@
         console.warn('시트를 못 읽어서 menu.csv를 보여 줘요');
       }
     }
-    if (!menu) menu = toItems(await getText('menu.csv')) || { langs: ['ko', 'en'], items: [] };
+    // 시트 ID가 없으면 관리 주소(Apps Script 웹 앱)로 읽는다. 시트를 공유하지 않아도 된다
+    if (!menu && CFG.ADMIN_URL) {
+      const u = (tab) => `${CFG.ADMIN_URL}${CFG.ADMIN_URL.includes('?') ? '&' : '?'}tab=${encodeURIComponent(tab)}&t=${Date.now()}`;
+      try {
+        menu = toItems(await getText(u('menu')));
+        if (menu) { try { tx = toTexts(await getText(u('문구'))); } catch (e) { tx = null; } }
+      } catch (e) { menu = null; }
+      if (!menu) console.warn('관리 주소로 메뉴를 못 읽어서 menu.csv를 보여 줘요');
+    }
+    if (!menu) { try { menu = toItems(await getText('menu.csv')); } catch (e) { menu = null; } } // 파일로 열면(file://) 브라우저가 막는다
+    if (!menu) menu = { langs: ['ko', 'en'], items: [] };
     if (!tx) { try { tx = toTexts(await getText('texts.csv')); } catch (e) { tx = null; } }
     return { ...menu, texts: tx || {} };
   }
@@ -348,6 +363,13 @@
             ${photo(it)}
           </button>`).join('')}
       </section>`).join('');
+    // 파일을 더블클릭해서 열면 메뉴를 못 읽는다 → 무엇을 하면 되는지 알려 준다
+    const fileOpen = !items.length && location.protocol === 'file:';
+    $('note').hidden = fileOpen;
+    if (fileOpen) $('list').innerHTML = `<div class="filemsg"><b>파일로 열어서 메뉴를 못 읽었어요</b>
+      <p>브라우저는 내 PC의 파일을 더블클릭해서 열면 메뉴 파일과 구글 시트를 읽지 못하게 막아요. app 폴더를 Netlify Drop에 끌어다 놓고, 생긴 주소로 열어 주세요.</p>
+      <a href="https://app.netlify.com/drop" target="_blank" rel="noopener">Netlify Drop 열기</a>
+      <small>자세한 방법은 README의 '1. 설치 없이 바로 써 보기'에 있어요.</small></div>`;
 
     document.querySelectorAll('.ph img').forEach((img) => {
       if (img.complete && img.naturalWidth) reveal(img);

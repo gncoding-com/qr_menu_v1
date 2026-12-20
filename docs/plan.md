@@ -11,14 +11,16 @@
 | 01 | 기본 메뉴판 (예시 메뉴 12개, 한/영, 담기 메모) | [plans/01-basic-menu.md](plans/01-basic-menu.md) | 완료 (테스트 10개 통과, 3개는 고친 뒤 통과) |
 | 02 | 내 구글 시트 연결 (첫 번째 탭 읽기, 품절 입력 넉넉하게) | [plans/02-google-sheet.md](plans/02-google-sheet.md) | 완료 (테스트 6개 통과, 시트 반영은 몇 초 안) |
 | 03 | 시트 칸으로 언어 늘리기 (`이름_ja` 칸, `문구` 탭) | [plans/03-languages.md](plans/03-languages.md) | 완료 (테스트 7개 통과, 2개는 고친 뒤 통과) |
+| 04 | `/admin` 메뉴 관리 화면 (Apps Script + 비밀번호로 시트 직접 고치기) | [plans/04-admin.md](plans/04-admin.md) | 실제 시트 저장(04-7) 확인 전. 흉내 환경 테스트 04-1~04-6 통과, 실제 웹 앱 연결·비밀번호 확인 통과 |
+| 05 | 파일을 더블클릭해서 열었을 때 안내 보여 주기 | [plans/05-file-open.md](plans/05-file-open.md) | 완료 (테스트 3개 통과) |
+| 06 | 빈 시트에 예시 메뉴 자동으로 채우기 · 시트 공유 없이 읽기 | [plans/06-empty-sheet.md](plans/06-empty-sheet.md) | 실제 다시 배포 후 확인(06-5·06-6) 전. 흉내 환경 테스트 06-1~06-4 통과 |
 
-- 총 소요 시간: {{예: 약 30분}}
-- 최종 결과물: `app/{{index.html}}`
+- 최종 결과물: `app/index.html` (+ `app/config.js`, `app/menu.csv`, `app/texts.csv`, `app/photos/`, `app/admin/index.html`), 시트에 붙여 넣는 `apps-script/Code.gs`
 - 최종 완성 화면: `screens/final.png`
 
 ## 최종 확인
 
 | # | 하는 방법 | 기대 결과 | 실제 결과 |
 |---|---|---|---|
-| F-1 | {{예: 처음부터 끝까지 실제로 써본다}} | {{}} | {{통과}} |
-| F-2 | 완성 화면을 390×844로 캡처해 `screens/final.png`와 비교한다 | 배치·색·문구가 같다 | {{통과}} |
+| F-1 | 첫 화면 → 메뉴 상세 → 담기 → 디저트(품절) → 담은 메뉴 → EN 전환 순서로 실제로 써 본다 (`content` 쪽 녹화 대본과 같은 흐름) | 각 화면이 기획서대로 바뀌고 콘솔 오류 0개 | 통과 (README GIF 녹화) |
+| F-2 | 완성 화면을 390×844로 캡처해 `screens/final.png`와 비교한다 | 배치·색·문구가 같다 | 통과 (final.png를 이 캡처로 만듦) |
