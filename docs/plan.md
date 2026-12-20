@@ -17,7 +17,7 @@
 | 07 | 메뉴를 불러오는 동안 "불러오고 있어요" 표시 (메뉴·문구 동시에 요청) | [plans/07-loading.md](plans/07-loading.md) | 완료 (테스트 7개 통과, 1개는 고친 뒤 통과) |
 | 08 | 기본 비밀번호 admin12345 + 경고 상자 · README에 /admin 사용법 | [plans/08-admin-guide.md](plans/08-admin-guide.md) | 완료 (테스트 7개 통과, 1개는 고친 뒤 통과) |
 | 09 | 임페커블 점검(글자 대비·시트 초점) + 담기 애니메이션 다듬기(둥근 호, 도착 순간 금액, 누름 반응) | [plans/09-polish-motion.md](plans/09-polish-motion.md) | 완료 (테스트 8개 통과, 09-4 실제 누름은 휴대폰 확인 대기) |
-| 10 | 사진을 시트 칸에 넣기(셀 내 이미지) + 관리 화면에서 사진 올리기 (드라이브 "메뉴판 사진" 폴더) | [plans/10-photo-upload.md](plans/10-photo-upload.md) | 흉내 테스트 통과 (8개 중 7개), 10-8 실제 시트는 다시 배포 뒤 확인 대기 |
+| 10 | 사진을 시트 칸에 넣기(셀 내 이미지) + 관리 화면에서 사진 올리기 (드라이브 "메뉴판 사진" 폴더) | [plans/10-photo-upload.md](plans/10-photo-upload.md) | 완료 (테스트 8개 통과, 10-8은 권한 문제를 고친 뒤 실제 시트에서 통과) |
 
 - 최종 결과물: `app/index.html` (+ `app/config.js`, `app/menu.csv`, `app/texts.csv`, `app/photos/`, `app/admin/index.html`), 시트에 붙여 넣는 `apps-script/Code.gs`
 - 최종 완성 화면: `screens/final.png`
