@@ -224,6 +224,9 @@
   // 기기에서 "동작 줄이기"를 켜면 날아가는 원·담기 바 통통을 뺀다 (09회차)
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc =(s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // 사진 칸은 드라이브 사진 주소이거나 사진 파일 이름(americano.jpg)만 쓴다. 그 밖의 값(다른 사이트 주소, javascript:, 태그)은 사진 없음으로 (11회차)
+  const PHOTO_PREFIX = 'https://lh3.googleusercontent.com/';
+  const photoOk = (p) => { p = String(p || '').trim(); return (p.startsWith(PHOTO_PREFIX) && /^[\w\-./:]+$/.test(p)) || /^[\w.\-]+\.(jpe?g|png|webp)$/i.test(p) ? p : ''; };
 
   let langs = ['ko', 'en'];       // 메뉴 탭의 '이름_xx' 칸 순서
   let texts = {};                 // { 언어: { 항목: 문구 } } ('문구' 탭 / texts.csv)
@@ -283,7 +286,7 @@
       return {
         t, key: t[ls[0]].name, cat: t[ls[0]].cat,
         price: parseInt(col(r, '가격').replace(/[^\d]/g, ''), 10) || 0,
-        photo: col(r, '사진'), tag: col(r, '표시').toUpperCase(),
+        photo: photoOk(col(r, '사진')), tag: col(r, '표시').toUpperCase(),
         // 영문 O·o, 숫자 0, ○, "품절" 모두 품절로 본다 (시트에서 O와 0을 헷갈리기 쉬워서)
         sold: ['O', '0', '○', '품절'].includes(col(r, '품절').toUpperCase()),
       };
@@ -339,8 +342,8 @@
   const badge = (it) => (it.tag === 'BEST' || it.tag === 'NEW') ? `<span class="badge ${it.tag}">${it.tag}</span>` : '';
   // 한 번 불러온 사진은 다시 그릴 때(언어 전환 등) 흐림 효과 없이 바로 보인다
   const seen = new Set();
-  // 사진 칸: 파일 이름이면 photos/ 폴더, 주소(http:// · https://)면 그대로 (10회차: 시트·관리 화면에서 넣은 드라이브 사진)
-  const src = (p) => (/^https?:\/\//i.test(p) ? p : `photos/${p}`);
+  // 사진 칸: 드라이브 사진 주소(https://lh3.googleusercontent.com/…)면 그대로, 파일 이름이면 photos/ 폴더 (값은 photoOk로 미리 걸러 둔다, 11회차)
+  const src = (p) => (p.startsWith(PHOTO_PREFIX) ? p : `photos/${encodeURIComponent(p)}`);
   const photo = (it) => `<div class="ph" data-sold="${esc(TX('품절'))}">${it.photo ? `<img alt="" loading="lazy" class="${seen.has(it.photo) ? 'ok' : ''}" data-p="${esc(it.photo)}" src="${esc(src(it.photo))}">` : ''}</div>`;
   const reveal = (img) => { img.classList.add('ok'); if (img.dataset.p) seen.add(img.dataset.p); };
 

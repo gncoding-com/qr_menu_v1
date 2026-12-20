@@ -90,8 +90,7 @@
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .toast.bad { background: rgba(180, 69, 47, .95); color: #fff; }
   .loading { padding: 80px 0; text-align: center; font-size: 14px; color: var(--sub); }
-  .warn { margin: 12px 20px 0; padding: 12px 14px; border-radius: 12px; background: #FBEAE5; color: var(--err); font-size: 13px; font-weight: 600; line-height: 1.5; }
-  .warn b { display: block; font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+  .pinhint { display: block; margin-top: 6px; font-size: 12px; color: var(--sub); }
 </style>
 </head>
 <body>
@@ -105,7 +104,8 @@
   <h1>메뉴 관리</h1>
   <p>가격·품절·메뉴·사진을 여기서 고치면 구글 시트에 바로 저장돼요.</p>
   <label for="pin">비밀번호</label>
-  <input class="field" id="pin" type="password" autocomplete="current-password" required>
+  <input class="field" id="pin" type="password" autocomplete="current-password" aria-describedby="pin-hint" required>
+  <small class="pinhint" id="pin-hint">시트에서 정한 8글자 이상 비밀번호</small>
   <button class="primary" id="enter" type="submit">들어가기</button>
   <div class="msg" id="gate-msg" role="alert"></div>
 </form>
@@ -115,7 +115,6 @@
     <div><h1>메뉴 관리</h1><small id="count"></small></div>
     <nav><a class="link" href="../" target="_blank" rel="noopener">메뉴판 보기</a><button class="link" id="out" type="button">나가기</button></nav>
   </header>
-  <div class="warn" id="warn" role="alert" hidden><b>기본 비밀번호를 쓰고 있어요</b>admin12345는 누구나 아는 비밀번호예요. Apps Script 9번째 줄에서 내 비밀번호로 바꾸고, 배포 → 배포 관리 → 수정 → 새 버전으로 다시 배포해 주세요.</div>
   <main id="list"><div class="loading">불러오는 중…</div></main>
   <div class="bar" id="bar"><span id="bar-text"></span><button type="button" id="save">저장하기</button></div>
 </div>
@@ -170,16 +169,12 @@
     let r;
     try { r = await api({ action: 'load' }); } catch (e) { return toLogin('시트에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
     if (!r.ok) return toLogin(r.error);
-    warnDefault();
     header = r.header; orig = r.rows; stamp = r.stamp;
     findCols();
     if (C.name < 0 || C.cat < 0) { $('list').innerHTML = '<div class="loading">시트 첫 번째 탭에서 이름·카테고리 칸을 찾지 못했어요.</div>'; return; }
     list = orig.map((cells, i) => ({ id: ++uid, cells: cells.slice(), o: i, open: false }));
     render(); updateBar();
   }
-
-  // 기본 비밀번호(Code.gs에 적힌 그대로)로 들어왔으면 바꾸라고 알린다 (08회차)
-  const warnDefault = () => { $('warn').hidden = sessionStorage.getItem(KEY) !== 'admin12345'; };
 
   function toLogin(msg) {
     sessionStorage.removeItem(KEY);
@@ -198,7 +193,7 @@
     let r;
     try { r = await api({ action: 'load' }); } catch (err) { return toLogin('시트에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
     if (!r.ok) return toLogin(r.error);
-    $('gate').hidden = true; $('app').hidden = false; warnDefault();
+    $('gate').hidden = true; $('app').hidden = false;
     header = r.header; orig = r.rows; stamp = r.stamp; findCols();
     list = orig.map((cells, i) => ({ id: ++uid, cells: cells.slice(), o: i, open: false }));
     render(); updateBar();
@@ -215,8 +210,9 @@
     list.forEach((it) => { const k = val(it, C.cat).trim(); let x = g.find((y) => y.key === k); if (!x) g.push(x = { key: k, items: [] }); x.items.push(it); });
     return g;
   }
-  // 사진 칸: 파일 이름이면 ../photos/, 주소(http:// · https://)면 그대로 (10회차)
-  const photoSrc = (p) => (/^https?:\/\//i.test(p) ? p.replace(/[\s"()]/g, encodeURIComponent) : `../photos/${encodeURI(p)}`);
+  // 사진 칸: 드라이브 사진 주소(PHOTO_PREFIX로 시작)면 그대로, 사진 파일 이름이면 ../photos/, 그 밖의 값은 사진으로 쓰지 않는다 (11회차)
+  const PHOTO_PREFIX = 'https://lh3.googleusercontent.com/';
+  const photoSrc = (p) => (p.startsWith(PHOTO_PREFIX) && /^[\w\-./:]+$/.test(p) ? p : /^[\w.\-]+\.(jpe?g|png|webp)$/i.test(p) ? `../photos/${encodeURIComponent(p)}` : '');
   const photoNames = () => [...new Set([...orig, ...list.map((x) => x.cells)].map((r) => (C.photo < 0 ? '' : String(r[C.photo] || '').trim())).filter(Boolean))].sort();
 
   function card(it, idx, n) {
@@ -231,7 +227,7 @@
     return `
     <article class="card${changed(it) ? ' changed' : ''}" data-id="${it.id}">
       <div class="r1">
-        <div class="ph"${ph ? ` style="background-image:url('${photoSrc(ph).replace(/'/g, '%27')}')"` : ''}></div>
+        <div class="ph"${photoSrc(ph) ? ` style="background-image:url('${photoSrc(ph)}')"` : ''}></div>
         <div class="nm${name ? '' : ' none'}">${esc(name || '새 메뉴')}</div>
         <div class="moves"><button type="button" class="mv" data-a="up" aria-label="위로"${idx === 0 ? ' disabled' : ''}>${UP}</button><button type="button" class="mv" data-a="down" aria-label="아래로"${idx === n - 1 ? ' disabled' : ''}>${DOWN}</button></div>
       </div>

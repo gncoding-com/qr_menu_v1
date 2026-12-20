@@ -1,17 +1,31 @@
-/** @OnlyCurrentDoc */
-// 위 한 줄: 이 스크립트가 붙어 있는 시트 하나만 다루겠다는 표시 (권한 허용 창에서 "이 스프레드시트만"으로 좁혀진다)
-// 메뉴판 관리 주소 — 구글 시트의 [확장 프로그램 → Apps Script]에 이 내용을 통째로 붙여 넣는다.
-// 1) 9번째 줄 PIN의 기본 비밀번호 admin12345를 내 비밀번호(4글자 이상)로 바꾸고 저장 (안 바꾸면 관리 화면에 경고가 뜬다)
-// 2) [배포 → 새 배포 → 웹 앱], 실행: 나, 액세스: 모든 사용자 → 배포 → 권한 허용. 예전 코드에서 이 코드로 바꿨다면 먼저 위쪽 함수 목록에서 authorize를 골라 [실행]하고 새 권한(드라이브)을 허용한 뒤 새 버전으로 배포
-// 3) 나온 웹 앱 URL을 app/config.js의 ADMIN_URL에 넣는다 (메뉴판도 이 주소로 메뉴를 읽어서, 시트를 공유하지 않아도 된다)
-// 빈 시트면 처음 열 때 예시 메뉴 12개와 '문구' 탭을 채운다(내용이 있으면 덮어쓰지 않음). 관리 화면은 첫 번째 탭만 고치고, 저장 전 내용을 '백업' 탭에 남긴다.
+// 메뉴판 관리 주소 — 구글 시트의 [확장 프로그램 → Apps Script]에 붙여 넣는다 (appsscript.json도 함께, README ② 참고)
+// 권한 (appsscript.json의 oauthScopes와 같다. 이 네 가지 말고는 묻지 않는다):
+//  - spreadsheets.currentonly: 이 스크립트가 붙은 시트 하나만 읽고 고친다
+//  - drive.file: 이 스크립트가 만든 '메뉴판 사진' 폴더와 그 안의 사진만 다룬다. 내 드라이브의 다른 파일은 보지 못한다
+//  - script.external_request: 드라이브에 사진 올리기(드라이브 API), 시트 칸에 넣은 사진 꺼내기
+//  - script.container.ui: 시트 위쪽 '메뉴판 관리' 메뉴와 비밀번호 입력 창
+// 비밀번호는 코드에 적지 않는다. 시트 위쪽 [메뉴판 관리 → 비밀번호 정하기]로 정하면 스크립트 속성 PIN에 저장된다 (코드를 보거나 공유해도 따라가지 않는다)
+// 빈 시트면 처음 열 때 예시 메뉴 12개와 '문구' 탭을 채운다(내용이 있으면 덮어쓰지 않음). 관리 화면은 첫 번째 탭만 고치고, 저장 전 내용을 '백업 MM-dd HH.mm' 탭에 최근 5개까지 남긴다.
 
-const PIN = 'admin12345'; // 기본 비밀번호. 이 코드는 공개돼 있어 누구나 아는 값이니 꼭 내 비밀번호로 바꾸세요
+const MIN_PIN = 8;
+const DEFAULT_PIN = 'admin12345'; // 예전 코드의 공개된 기본값. 이 값은 비밀번호로 쓸 수 없다
+const MAX_FAILS = 5;
+const LOCK_MS = 10 * 60 * 1000; // 5번 틀리면 10분 동안 막는다 (늘어나지 않는다)
 const MAX_ROWS = 300;
 const MAX_CELL = 500;
+const MAX_BACKUPS = 5;
+const MAX_UPLOADS = 30; // 하루(한국 시각)에 올릴 수 있는 사진 수
+const TZ = 'Asia/Seoul';
 const PHOTO_URL = 'https://lh3.googleusercontent.com/d/'; // 드라이브 사진 주소 = 이것 + 파일 ID
 const PHOTO_FOLDER = '메뉴판 사진';
 const MAX_PHOTO = 4000000; // 올리는 사진(base64 글자 수) 한도, 약 3MB
+const DRIVE = 'https://www.googleapis.com/drive/v3/files';
+const SETUP_MSG = '시트 위쪽 [메뉴판 관리 → 비밀번호 정하기]에서 비밀번호를 먼저 정해 주세요.';
+const LOCKED_MSG = '비밀번호를 5번 틀려서 10분 동안 막아 뒀어요. 사장님은 시트의 [메뉴판 관리 → 관리 화면 잠금 풀기]로 바로 풀 수 있어요.';
+const AUTH_MSG = '권한이 아직 없어요. 시트 위쪽 [메뉴판 관리 → 비밀번호 정하기]를 한 번 눌러 권한을 허용해 주세요.';
+const FAIL_MSG = '시트를 고치지 못했어요. 잠시 뒤 다시 해 주세요.';
+// 손님 메뉴판(?tab=menu)에 내보내는 칸. 이 밖의 칸(원가·메모 등)은 관리 화면에서만 보인다
+const PUBLIC_COL = /^((카테고리|이름|설명)(_[a-z]{2,3})?|가격|사진|표시|품절)$/;
 
 // ---- 예시 메뉴 (app/menu.csv · app/texts.csv와 같다. 두 파일을 고치면 이것도 같이 고친다) ----
 const EXAMPLE_MENU = [
@@ -50,25 +64,56 @@ const EXAMPLE_TEXTS = [
 ];
 // ---- 예시 메뉴 끝 ----
 
-// 권한 허용: 위쪽 함수 목록에서 authorize를 고르고 [실행] → 권한 창에서 허용 (처음 한 번, 그리고 사진 기능이 들어간 이 코드로 바꾼 뒤 한 번)
-// 다시 배포만 해서는 새로 필요한 권한(드라이브·외부 주소)을 묻지 않아서, 이걸 안 하면 사진을 올릴 때 "권한" 오류가 난다
-function authorize() {
-  folder_();
-  UrlFetchApp.getRequest('https://www.google.com/');
-  Logger.log('권한을 허용했어요. 이제 관리 화면에서 사진을 올릴 수 있어요.');
+// ---- 시트 위쪽 '메뉴판 관리' 메뉴 ----
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('메뉴판 관리')
+    .addItem('비밀번호 정하기', 'setPin')
+    .addItem('관리 화면 잠금 풀기', 'unlock')
+    .addToUi();
 }
 
-// 웹 앱 주소를 열면: ?tab=menu → 첫 번째 탭, ?tab=문구 → '문구' 탭을 CSV로 (메뉴판이 읽는다). 아무것도 없으면 안내 한 줄
+// 처음 누르면 구글 권한 창이 뜬다 (이 코드가 쓰는 권한 네 가지를 한 번에 허용)
+function setPin() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('관리 화면 비밀번호 정하기', '8글자 이상으로 정해 주세요. 휴대폰 관리 화면(/admin)에서 이 비밀번호로 들어가요.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  ui.alert(pinSet_(r.getResponseText()));
+}
+
+function pinSet_(text) {
+  const p = String(text || '').trim();
+  if (p.length < MIN_PIN) return '8글자 이상으로 정해 주세요. 다시 [비밀번호 정하기]를 눌러 주세요.';
+  if (p === DEFAULT_PIN) return '누구나 아는 비밀번호라 쓸 수 없어요. 다시 [비밀번호 정하기]를 눌러 주세요.';
+  PropertiesService.getScriptProperties().setProperty('PIN', p);
+  clearFails_();
+  folder_(); // 사진 폴더를 미리 만들어 둔다 (드라이브 권한도 여기서 확인된다)
+  return '비밀번호를 정했어요. 이제 [확장 프로그램 → Apps Script → 배포 → 새 배포]로 웹 앱을 만들면 돼요.';
+}
+
+function unlock() {
+  clearFails_();
+  SpreadsheetApp.getUi().alert('잠금을 풀었어요.');
+}
+
+// ---- 웹 앱 ----
+// 웹 앱 주소를 열면: ?tab=menu → 첫 번째 탭(공개 칸만), ?tab=문구 → '문구' 탭을 CSV로 (메뉴판이 읽는다). 아무것도 없으면 안내 한 줄
 function doGet(e) {
   ensure_();
   const tab = e && e.parameter ? e.parameter.tab : '';
   if (tab === 'menu' || tab === '문구') {
     const ss = SpreadsheetApp.getActive();
     const sheet = tab === 'menu' ? menuSheet_() : ss.getSheetByName('문구');
-    const text = !sheet || !sheet.getLastRow() ? '' : csv_(tab === 'menu' ? values_() : sheet.getDataRange().getDisplayValues());
+    const text = !sheet || !sheet.getLastRow() ? '' : csv_(tab === 'menu' ? publicCols_(values_()) : sheet.getDataRange().getDisplayValues());
     return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.CSV);
   }
   return ContentService.createTextOutput('메뉴판 관리 주소예요. 이 주소를 config.js의 ADMIN_URL에 넣어 주세요.');
+}
+
+function publicCols_(values) {
+  const header = (values[0] || []).map(function (h) { return String(h).trim(); });
+  const keep = [];
+  header.forEach(function (h, i) { if (PUBLIC_COL.test(h)) keep.push(i); });
+  return values.map(function (r) { return keep.map(function (i) { return r[i] === undefined ? '' : r[i]; }); });
 }
 
 // 첫 번째 탭에 글자가 하나도 없으면 예시 메뉴를, '문구' 탭이 없으면 예시 문구를 채운다
@@ -111,25 +156,50 @@ function doPost(e) {
   try {
     return out_(handle_(req || {}));
   } catch (err) {
-    if (/permission|권한|authoriz/i.test(String(err.message))) {
-      return out_({ ok: false, code: 'auth', error: '사진을 저장할 권한이 아직 없어요. Apps Script에서 authorize를 골라 [실행]하고 권한을 허용해 주세요.' });
-    }
-    return out_({ ok: false, error: '시트를 고치지 못했어요: ' + err.message });
+    console.error(err); // 자세한 내용은 Apps Script [실행 기록]에만 남기고, 화면에는 보내지 않는다
+    if (/permission|권한|authoriz|insufficient/i.test(String(err && err.message))) return out_({ ok: false, code: 'auth', error: AUTH_MSG });
+    return out_({ ok: false, error: FAIL_MSG });
   }
 }
 
-function handle_(req) {
-  if (String(PIN).length < 4) {
-    return { ok: false, code: 'setup', error: 'Apps Script의 비밀번호를 4글자 이상으로 정해 주세요.' };
-  }
+// ---- 비밀번호 ----
+function pin_() { return String(PropertiesService.getScriptProperties().getProperty('PIN') || ''); }
+function pinOk_(p) { return p.length >= MIN_PIN && p !== DEFAULT_PIN; }
+
+function clearFails_() {
   const cache = CacheService.getScriptCache();
-  const fails = Number(cache.get('fails') || 0);
-  if (fails >= 5) return { ok: false, code: 'locked', error: '비밀번호를 5번 틀려서 10분 동안 막아 뒀어요.' };
-  if (String(req.pin || '') !== String(PIN)) {
-    cache.put('fails', String(fails + 1), 600);
-    return { ok: false, code: 'pin', error: '비밀번호가 맞지 않아요.' };
-  }
   cache.remove('fails');
+  cache.remove('lockUntil');
+}
+
+// 맞으면 null, 아니면 돌려줄 답. 횟수 읽기·쓰기는 잠금 안에서 해서 동시에 보내도 5번을 넘지 못한다
+function checkPin_(given, pin) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { ok: false, error: '잠시 뒤 다시 해 주세요.' };
+  try {
+    const cache = CacheService.getScriptCache();
+    const now = Date.now();
+    if (Number(cache.get('lockUntil') || 0) > now) return { ok: false, code: 'locked', error: LOCKED_MSG };
+    if (given === pin) { cache.remove('fails'); return null; }
+    let f = null;
+    try { f = JSON.parse(cache.get('fails') || 'null'); } catch (err) { f = null; }
+    if (!f || !f.t0 || now - f.t0 >= LOCK_MS) f = { n: 0, t0: now }; // 첫 실패부터 10분 창 (실패할 때마다 늘리지 않는다)
+    f.n += 1;
+    if (f.n >= MAX_FAILS) {
+      cache.put('lockUntil', String(now + LOCK_MS), Math.ceil(LOCK_MS / 1000));
+      cache.remove('fails');
+      return { ok: false, code: 'locked', error: LOCKED_MSG };
+    }
+    cache.put('fails', JSON.stringify(f), Math.max(1, Math.ceil((f.t0 + LOCK_MS - now) / 1000)));
+    return { ok: false, code: 'pin', error: '비밀번호가 맞지 않아요.' };
+  } finally { lock.releaseLock(); }
+}
+
+function handle_(req) {
+  const pin = pin_();
+  if (!pinOk_(pin)) return { ok: false, code: 'setup', error: SETUP_MSG };
+  const bad = checkPin_(String(req.pin || ''), pin);
+  if (bad) return bad;
 
   if (req.action === 'load') return load_();
   if (req.action === 'photo') return upload_(req);
@@ -181,17 +251,24 @@ function photoKeys_(sheet, col, n) {
       if (!isImage_(v)) { keys[i] = String(v); continue; }
       if (idOf_(v)) { keys[i] = PHOTO_URL + idOf_(v); continue; }
       try {
-        const blob = UrlFetchApp.fetch(v.getContentUrl(), { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob();
-        const id = store_(blob, 'sheet-' + (i + 2));
+        const id = store_(fetchImage_(v.getContentUrl()), 'sheet-' + (i + 2));
         keys[i] = PHOTO_URL + id;
         putImage_(sheet.getRange(i + 2, col + 1), id);
       } catch (err) {
+        console.error(err);
         keys[i] = '';
       }
     }
     SpreadsheetApp.flush();
   } finally { lock.releaseLock(); }
   return keys;
+}
+
+// 사장님 인증 토큰은 구글 주소에만 붙여 보낸다
+function fetchImage_(url) {
+  const m = String(url || '').match(/^https:\/\/([^\/?#:]+)(?:[\/?#]|$)/i);
+  if (!m || !/(^|\.)(googleusercontent\.com|google\.com)$/i.test(m[1])) throw new Error('구글 주소가 아닌 사진: 건너뜀');
+  return UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() } }).getBlob();
 }
 
 function idOf_(img) {
@@ -208,24 +285,59 @@ function putImage_(cell, id) {
   }
 }
 
+// 드라이브 API (drive.file 권한: 이 스크립트가 만든 파일만). 404면 null
+function api_(method, url, payload, contentType) {
+  const o = { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+  if (payload !== undefined) { o.payload = payload; o.contentType = contentType || 'application/json'; }
+  const r = UrlFetchApp.fetch(url, o);
+  const code = r.getResponseCode();
+  if (code === 404) return null;
+  const text = r.getContentText();
+  if (code >= 300) throw new Error('drive ' + code + ' ' + String(text).slice(0, 300));
+  return text ? JSON.parse(text) : {};
+}
+
+// '메뉴판 사진' 폴더 ID. 폴더 자체는 공개하지 않는다 (사진 파일만 공개)
 function folder_() {
   const props = PropertiesService.getScriptProperties();
   const saved = props.getProperty('photoFolder');
   if (saved) {
-    try { const f = DriveApp.getFolderById(saved); if (!f.isTrashed()) return f; } catch (err) { /* 지워진 폴더 → 새로 만든다 */ }
+    const f = api_('get', DRIVE + '/' + encodeURIComponent(saved) + '?fields=id,trashed');
+    if (f && !f.trashed) return saved; // 못 찾거나 휴지통이면 새로 만든다
   }
-  const f = DriveApp.createFolder(PHOTO_FOLDER);
-  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  props.setProperty('photoFolder', f.getId());
-  return f;
+  const f = api_('post', DRIVE + '?fields=id', JSON.stringify({ name: PHOTO_FOLDER, mimeType: 'application/vnd.google-apps.folder' }));
+  props.setProperty('photoFolder', f.id);
+  return f.id;
 }
 
 function store_(blob, name) {
   const type = String(blob.getContentType() || '');
   const ext = type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg';
-  const file = folder_().createFile(blob.setName(String(name).replace(/[\\/:*?"<>|]/g, '').slice(0, 60) + ext));
-  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return file.getId();
+  const fname = String(name).replace(/[\\/:*?"<>|]/g, '').slice(0, 60) + ext;
+  const b = 'gn' + Utilities.getUuid().replace(/-/g, '');
+  const head = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: fname, parents: [folder_()] }) +
+    '\r\n--' + b + '\r\nContent-Type: ' + (type || 'image/jpeg') + '\r\n\r\n';
+  const body = Utilities.newBlob(head).getBytes().concat(blob.getBytes()).concat(Utilities.newBlob('\r\n--' + b + '--').getBytes());
+  const f = api_('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', body, 'multipart/related; boundary=' + b);
+  api_('post', DRIVE + '/' + encodeURIComponent(f.id) + '/permissions', JSON.stringify({ role: 'reader', type: 'anyone' })); // 손님은 로그인하지 않으므로 사진만 공개
+  return f.id;
+}
+
+// 하루 올리기 횟수 (잠금 안에서 세고 늘린다). 넘으면 false
+function countUpload_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return false;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+    let u = null;
+    try { u = JSON.parse(props.getProperty('uploads') || 'null'); } catch (err) { u = null; }
+    if (!u || u.d !== today) u = { d: today, n: 0 };
+    if (u.n >= MAX_UPLOADS) return false;
+    u.n += 1;
+    props.setProperty('uploads', JSON.stringify(u));
+    return true;
+  } finally { lock.releaseLock(); }
 }
 
 // 관리 화면에서 올린 사진: 드라이브에 저장하고 주소만 돌려준다 (시트는 저장하기를 눌러야 바뀐다)
@@ -239,6 +351,7 @@ function upload_(req) {
     : bytes.length > 3 && bytes[0] === -119 && bytes[1] === 80 ? 'image/png'
     : bytes.length > 11 && bytes[8] === 87 && bytes[9] === 69 ? 'image/webp' : '';
   if (!type) return { ok: false, error: '사진 파일만 올릴 수 있어요.' };
+  if (!countUpload_()) return { ok: false, error: '오늘은 사진을 ' + MAX_UPLOADS + '장까지 올릴 수 있어요. 내일 다시 올려 주세요.' };
   const id = store_(Utilities.newBlob(bytes, type), req.name || 'photo');
   return { ok: true, url: PHOTO_URL + id };
 }
@@ -259,6 +372,18 @@ function load_() {
   ensure_();
   const data = read_();
   return { ok: true, header: data.header, rows: data.rows, stamp: stamp_(data) };
+}
+
+// 저장 전 내용을 '백업 MM-dd HH.mm' 탭으로 남기고, 최근 5개보다 오래된 백업 탭은 지운다 (그보다 예전은 시트의 [파일 → 버전 기록])
+function backup_(ss, all) {
+  const d = new Date();
+  let name = '백업 ' + Utilities.formatDate(d, TZ, 'MM-dd HH.mm');
+  if (ss.getSheetByName(name)) name += '.' + Utilities.formatDate(d, TZ, 'ss');
+  for (let k = 2; ss.getSheetByName(name); k++) name = name.replace(/ \(\d+\)$/, '') + ' (' + k + ')';
+  const b = ss.insertSheet(name, ss.getSheets().length);
+  b.getRange(1, 1, all.length, all[0].length).setValues(all);
+  const olds = ss.getSheets().filter(function (s) { return s.getName().indexOf('백업 ') === 0; });
+  while (olds.length > MAX_BACKUPS) ss.deleteSheet(olds.shift());
 }
 
 function save_(req) {
@@ -284,11 +409,7 @@ function save_(req) {
 
   const ss = SpreadsheetApp.getActive();
   const sheet = menuSheet_();
-  const all = values_(); // 사진 칸은 주소 글자로 (셀 안 이미지는 백업 탭에 그대로 옮기지 않는다)
-  let backup = ss.getSheetByName('백업');
-  if (!backup) backup = ss.insertSheet('백업', ss.getSheets().length);
-  backup.clearContents();
-  backup.getRange(1, 1, all.length, all[0].length).setValues(all);
+  backup_(ss, values_()); // 사진 칸은 주소 글자로 (셀 안 이미지는 백업 탭에 그대로 옮기지 않는다)
 
   const last = sheet.getLastRow();
   if (last > 1) sheet.getRange(2, 1, last - 1, Math.max(sheet.getLastColumn(), width)).clearContent();
