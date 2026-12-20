@@ -122,6 +122,29 @@ menu 폴더 하위로 엑셀파일이랑 이미지 폴더만 만들어서 통째
 ```
 
 > 정리: Apps Script에는 "특정 폴더 하나만" 권한이 없어서, 사용자가 올린 사진 폴더를 읽으려면 드라이브 전체 권한이 필요해요. 그래서 사진은 스크립트가 직접 만드는 것(관리 화면 올리기·시트 칸 사진)만 받고, 권한은 "이 앱이 만든 파일만"(`drive.file`)으로 좁혔어요.
+
+실제 시트에서 처음부터 해 보다가 막혀서 보낸 말 (오류 문구를 그대로 붙여 넣었어요):
+
+```
+메뉴판 관리 누르니까 권한 요청 떠서 눌렀는데 비번 저장하려니까
+Error: drive 403 { ... "Request had insufficient authentication scopes." ... }
+```
+
+```
+appsscript.json 없는데 code.gs 만 있느데
+```
+
+```
+(실행 기록) Google Drive API has not been used in project ... before or it is disabled.
+```
+
+> 정리: `appsscript.json`을 표시해 붙여 넣어야 권한이 생기고, 드라이브는 고급 서비스 Drive로 써야 API가 자동으로 켜져요. 다 된 뒤 설정 과정을 녹화해서:
+
+```
+googlesheetsetting.mp4 영상 갱신했어. 세팅 방법 갱신해줘
+```
+
+> 녹화에서 단계별 장면을 뽑아 README 설정 그림과 문구를 실제 화면에 맞췄어요.
 ---
 
 ## 막혔을 때 이렇게 물어보세요

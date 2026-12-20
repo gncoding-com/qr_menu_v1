@@ -1,8 +1,8 @@
 // 메뉴판 관리 주소 — 구글 시트의 [확장 프로그램 → Apps Script]에 붙여 넣는다 (appsscript.json도 함께, README ② 참고)
 // 권한 (appsscript.json의 oauthScopes와 같다. 이 네 가지 말고는 묻지 않는다):
 //  - spreadsheets.currentonly: 이 스크립트가 붙은 시트 하나만 읽고 고친다
-//  - drive.file: 이 스크립트가 만든 '메뉴판 사진' 폴더와 그 안의 사진만 다룬다. 내 드라이브의 다른 파일은 보지 못한다
-//  - script.external_request: 드라이브에 사진 올리기(드라이브 API), 시트 칸에 넣은 사진 꺼내기
+//  - drive.file: 이 스크립트가 만든 '메뉴판 사진' 폴더와 그 안의 사진만 다룬다. 내 드라이브의 다른 파일은 보지 못한다 (고급 서비스 Drive로 다룬다)
+//  - script.external_request: 시트 칸에 넣은 사진 꺼내기
 //  - script.container.ui: 시트 위쪽 '메뉴판 관리' 메뉴와 비밀번호 입력 창
 // 비밀번호는 코드에 적지 않는다. 시트 위쪽 [메뉴판 관리 → 비밀번호 정하기]로 정하면 스크립트 속성 PIN에 저장된다 (코드를 보거나 공유해도 따라가지 않는다)
 // 빈 시트면 처음 열 때 예시 메뉴 12개와 '문구' 탭을 채운다(내용이 있으면 덮어쓰지 않음). 관리 화면은 첫 번째 탭만 고치고, 저장 전 내용을 '백업 MM-dd HH.mm' 탭에 최근 5개까지 남긴다.
@@ -19,11 +19,12 @@ const TZ = 'Asia/Seoul';
 const PHOTO_URL = 'https://lh3.googleusercontent.com/d/'; // 드라이브 사진 주소 = 이것 + 파일 ID
 const PHOTO_FOLDER = '메뉴판 사진';
 const MAX_PHOTO = 4000000; // 올리는 사진(base64 글자 수) 한도, 약 3MB
-const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const SETUP_MSG = '시트 위쪽 [메뉴판 관리 → 비밀번호 정하기]에서 비밀번호를 먼저 정해 주세요.';
 const LOCKED_MSG = '비밀번호를 5번 틀려서 10분 동안 막아 뒀어요. 사장님은 시트의 [메뉴판 관리 → 관리 화면 잠금 풀기]로 바로 풀 수 있어요.';
 const AUTH_MSG = '권한이 아직 없어요. 시트 위쪽 [메뉴판 관리 → 비밀번호 정하기]를 한 번 눌러 권한을 허용해 주세요.';
 const FAIL_MSG = '시트를 고치지 못했어요. 잠시 뒤 다시 해 주세요.';
+// appsscript.json을 붙여 넣지 않으면 드라이브 권한·Drive 서비스가 빠져서 사진 폴더를 못 만든다 (11-13에서 찾음)
+const DRIVE_SETUP_MSG = '비밀번호는 정했어요. 그런데 사진 폴더를 만들지 못했어요. Apps Script의 appsscript.json에 받은 폴더의 apps-script/appsscript.json 내용을 붙여 넣고 저장한 뒤, [비밀번호 정하기]를 다시 눌러 권한을 허용해 주세요.';
 // 손님 메뉴판(?tab=menu)에 내보내는 칸. 이 밖의 칸(원가·메모 등)은 관리 화면에서만 보인다
 const PUBLIC_COL = /^((카테고리|이름|설명)(_[a-z]{2,3})?|가격|사진|표시|품절)$/;
 
@@ -86,7 +87,12 @@ function pinSet_(text) {
   if (p === DEFAULT_PIN) return '누구나 아는 비밀번호라 쓸 수 없어요. 다시 [비밀번호 정하기]를 눌러 주세요.';
   PropertiesService.getScriptProperties().setProperty('PIN', p);
   clearFails_();
-  folder_(); // 사진 폴더를 미리 만들어 둔다 (드라이브 권한도 여기서 확인된다)
+  try {
+    folder_(); // 사진 폴더를 미리 만들어 둔다 (드라이브 권한도 여기서 확인된다)
+  } catch (err) {
+    console.error(err);
+    return DRIVE_SETUP_MSG;
+  }
   return '비밀번호를 정했어요. 이제 [확장 프로그램 → Apps Script → 배포 → 새 배포]로 웹 앱을 만들면 돼요.';
 }
 
@@ -157,7 +163,7 @@ function doPost(e) {
     return out_(handle_(req || {}));
   } catch (err) {
     console.error(err); // 자세한 내용은 Apps Script [실행 기록]에만 남기고, 화면에는 보내지 않는다
-    if (/permission|권한|authoriz|insufficient/i.test(String(err && err.message))) return out_({ ok: false, code: 'auth', error: AUTH_MSG });
+    if (/permission|권한|authoriz|insufficient|Drive is not defined|has not been used|accessNotConfigured/i.test(String(err && err.message))) return out_({ ok: false, code: 'auth', error: AUTH_MSG });
     return out_({ ok: false, error: FAIL_MSG });
   }
 }
@@ -285,27 +291,19 @@ function putImage_(cell, id) {
   }
 }
 
-// 드라이브 API (drive.file 권한: 이 스크립트가 만든 파일만). 404면 null
-function api_(method, url, payload, contentType) {
-  const o = { method: method, headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
-  if (payload !== undefined) { o.payload = payload; o.contentType = contentType || 'application/json'; }
-  const r = UrlFetchApp.fetch(url, o);
-  const code = r.getResponseCode();
-  if (code === 404) return null;
-  const text = r.getContentText();
-  if (code >= 300) throw new Error('drive ' + code + ' ' + String(text).slice(0, 300));
-  return text ? JSON.parse(text) : {};
-}
+// 드라이브는 고급 서비스 Drive(v3, appsscript.json의 enabledAdvancedServices)로 다룬다.
+// 권한은 drive.file(이 스크립트가 만든 파일만). 고급 서비스로 쓰면 드라이브 API가 저장할 때 자동으로 켜진다 (11-13에서 찾음: 직접 요청하면 API가 꺼져 있어 403)
 
 // '메뉴판 사진' 폴더 ID. 폴더 자체는 공개하지 않는다 (사진 파일만 공개)
 function folder_() {
   const props = PropertiesService.getScriptProperties();
   const saved = props.getProperty('photoFolder');
   if (saved) {
-    const f = api_('get', DRIVE + '/' + encodeURIComponent(saved) + '?fields=id,trashed');
-    if (f && !f.trashed) return saved; // 못 찾거나 휴지통이면 새로 만든다
+    let f = null;
+    try { f = Drive.Files.get(saved, { fields: 'id,trashed' }); } catch (err) { f = null; } // 못 찾으면 새로 만든다
+    if (f && !f.trashed) return saved;
   }
-  const f = api_('post', DRIVE + '?fields=id', JSON.stringify({ name: PHOTO_FOLDER, mimeType: 'application/vnd.google-apps.folder' }));
+  const f = Drive.Files.create({ name: PHOTO_FOLDER, mimeType: 'application/vnd.google-apps.folder' }, null, { fields: 'id' });
   props.setProperty('photoFolder', f.id);
   return f.id;
 }
@@ -314,14 +312,11 @@ function store_(blob, name) {
   const type = String(blob.getContentType() || '');
   const ext = type === 'image/png' ? '.png' : type === 'image/webp' ? '.webp' : '.jpg';
   const fname = String(name).replace(/[\\/:*?"<>|]/g, '').slice(0, 60) + ext;
-  const b = 'gn' + Utilities.getUuid().replace(/-/g, '');
-  const head = '--' + b + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify({ name: fname, parents: [folder_()] }) +
-    '\r\n--' + b + '\r\nContent-Type: ' + (type || 'image/jpeg') + '\r\n\r\n';
-  const body = Utilities.newBlob(head).getBytes().concat(blob.getBytes()).concat(Utilities.newBlob('\r\n--' + b + '--').getBytes());
-  const f = api_('post', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id', body, 'multipart/related; boundary=' + b);
-  api_('post', DRIVE + '/' + encodeURIComponent(f.id) + '/permissions', JSON.stringify({ role: 'reader', type: 'anyone' })); // 손님은 로그인하지 않으므로 사진만 공개
+  const f = Drive.Files.create({ name: fname, parents: [folder_()] }, blob, { fields: 'id' });
+  Drive.Permissions.create({ role: 'reader', type: 'anyone' }, f.id); // 손님은 로그인하지 않으므로 사진만 공개
   return f.id;
 }
+
 
 // 하루 올리기 횟수 (잠금 안에서 세고 늘린다). 넘으면 false
 function countUpload_() {
