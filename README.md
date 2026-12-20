@@ -47,7 +47,7 @@
 
 3. 열린 화면의 `Code.gs`에 있는 글을 **모두 지우고**, 받은 폴더의 `apps-script/Code.gs`를 메모장으로 열어 **전부 복사해서 붙여 넣어요**. 9번째 줄의 기본 비밀번호 `'admin12345'`를 **꼭 내 비밀번호(4글자 이상)로 바꾸고**, 따옴표(`'`)는 그대로 둔 채 위쪽 디스크 모양 **저장** 버튼을 눌러요. 이 비밀번호는 ⑤에서 휴대폰으로 메뉴를 고칠 때 써요.
 
-   > `admin12345`는 이 페이지를 본 누구나 아는 비밀번호예요. 그대로 두면 다른 사람이 내 메뉴를 고칠 수 있고, 관리 화면에 "기본 비밀번호를 쓰고 있어요" 경고가 떠요. (아래 그림은 예전 코드라 `'여기에-비밀번호'`로 보여요. 같은 자리예요)
+   > `admin12345`는 이 페이지를 본 누구나 아는 비밀번호예요. 그대로 두면 다른 사람이 내 메뉴를 고칠 수 있고, 관리 화면에 "기본 비밀번호를 쓰고 있어요" 경고가 떠요. (아래 그림은 예전 코드라 9번째 줄이 `'여기에-비밀번호'`로 보여요. 같은 자리예요)
 
    <img src="docs/screens/sheet-3-code.png" width="640" alt="Code.gs를 붙여 넣고 9번째 줄 비밀번호 바꾸기">
 
@@ -59,14 +59,24 @@
 
    <img src="docs/screens/sheet-5-webapp.png" width="480" alt="실행: 나, 액세스: 모든 사용자 → 배포">
 
-6. **액세스 승인**을 누르고 내 구글 계정을 골라요. "Google에서 확인하지 않은 앱"이 나오면 **고급 → (프로젝트 이름)(으)로 이동(안전하지 않음)** 을 눌러요. 방금 내가 붙여 넣은 코드를 내 시트에서 쓰겠다는 뜻이라 괜찮아요.
+6. **액세스 승인**을 누르고 내 구글 계정을 골라요.
 
    <img src="docs/screens/sheet-6-allow.png" width="480" alt="액세스 승인">
 
-7. 권한 창에서 **Continue(계속)** 를 눌러요. 이 코드는 **이 시트 하나만** 읽고 고치고, 메뉴 사진을 넣을 때 쓰는 **드라이브의 "메뉴판 사진" 폴더**를 만들어요. (아래 그림은 사진 기능을 넣기 전 화면이라, 실제 창에는 "Google Drive" 권한과 "외부 서비스에 연결" 권한이 더 보여요.)
+   "Google hasn't verified this app(Google에서 확인하지 않은 앱)"이 나오면 빨간 상자 안의 **Go to (프로젝트 이름) (unsafe)** 를 눌러요. 화면에 따라 **고급**을 먼저 눌러야 보이기도 해요. 여기서 "개발자"는 나예요. 방금 내가 붙여 넣은 코드를 내 시트에서 쓰겠다는 뜻이라 괜찮아요.
 
-   <img src="docs/screens/sheet-7-continue.png" width="360" alt="권한 허용 창에서 Continue">
+   <img src="docs/screens/sheet-6b-unsafe.png" width="400" alt="확인되지 않은 앱 경고에서 Go to (unsafe) 누르기">
 
+7. 권한 목록에서 **Select all(모두 선택)** 을 눌러 세 칸을 **모두 체크**해요. 체크를 빼면 메뉴를 저장하거나 사진을 올릴 때 "권한이 없다"는 오류가 나요.
+   - **Google Drive:** 메뉴 사진을 담는 **"메뉴판 사진" 폴더**를 만들고 사진을 저장할 때 써요. 구글은 이 권한을 "드라이브 파일 전체"로 크게 묶어 보여 주지만, 이 코드는 그 폴더 말고는 건드리지 않아요.
+   - **스프레드시트:** 이 시트 하나의 메뉴를 읽고 고쳐요.
+   - **외부 서비스 연결:** 시트 칸에 넣은 사진을 꺼내 올 때 써요.
+
+   <img src="docs/screens/sheet-7-select.png" width="400" alt="Select all로 권한 세 칸 모두 체크">
+
+   아래로 내려 **Continue(계속)** 를 눌러요.
+
+   <img src="docs/screens/sheet-7-continue.png" width="400" alt="권한 창에서 Continue">
 8. 다 되면 **웹 앱 URL**이 나와요. 아래 **복사**를 눌러 두세요.
 
    <img src="docs/screens/sheet-8-url.png" width="480" alt="웹 앱 URL 복사">
@@ -90,10 +100,11 @@
 4. 고친 곳이 있으면 아래에 **"바뀐 곳 N개 · 저장하기"** 가 떠요. **저장하기**를 누르고 "저장했어요. 메뉴판에는 몇 초 뒤에 보여요."가 나오면 끝이에요. 저장할 때마다 바꾸기 전 내용이 시트의 `백업` 탭에 남아요.
 
 <p align="center">
-  <img src="docs/screens/admin-1-login.png" width="180" alt="관리 화면 들어가기: 비밀번호 입력">
-  <img src="docs/screens/admin-2-list.png" width="180" alt="메뉴 카드: 가격, 품절 스위치, BEST·NEW (기본 비밀번호 경고)">
-  <img src="docs/screens/admin-3-edit.png" width="180" alt="가격·품절·NEW를 고치면 '바뀐 곳 2개 · 저장하기'">
-  <img src="docs/screens/admin-4-saved.png" width="180" alt="저장하기 → '저장했어요' 알림">
+  <img src="docs/screens/admin-1-login.png" width="150" alt="관리 화면 들어가기: 비밀번호 입력">
+  <img src="docs/screens/admin-2-list.png" width="150" alt="메뉴 카드: 가격, 품절 스위치, BEST·NEW (기본 비밀번호 경고)">
+  <img src="docs/screens/admin-3-edit.png" width="150" alt="가격·품절·NEW를 고치면 '바뀐 곳 2개 · 저장하기'">
+  <img src="docs/screens/admin-4-saved.png" width="150" alt="저장하기 → '저장했어요' 알림">
+  <img src="docs/screens/admin-5-photo.png" width="150" alt="자세히 → 사진 올리기 → '사진을 올렸어요' 알림">
 </p>
 
 **⑥ 컴퓨터로 시트에서 바로 고치기** — 구글 시트를 직접 고쳐도 돼요. 한 줄이 메뉴 하나예요.
@@ -165,7 +176,7 @@ git clone https://github.com/gncoding-com/qr_menu_v1.git
 | `app/admin/index.html` | 사장님 관리 화면 (비밀번호, 가격·품절·순서·추가·삭제) |
 | `apps-script/Code.gs` | 구글 시트에 붙여 넣는 Apps Script (메뉴 읽기·저장, 빈 시트 채우기, 백업 탭). 배포 폴더 밖 |
 | `docs/concept.md` | 디자인 값(색·글꼴·크기)과 "하지 않는 것" |
-| `docs/plans/` | 01~06회차 기획서 — 구현 내용, 테스트 시나리오, 완료 조건, 테스트 결과 |
+| `docs/plans/` | 01~10회차 기획서 — 구현 내용, 테스트 시나리오, 완료 조건, 테스트 결과 |
 | `docs/prompts.md` | 회차마다 실제로 쓴 프롬프트와 "막혔을 때" 표 |
 
 원작자와 같은 방식(요청마다 기획서 → 구현 → 실제 화면 확인 → 결과 기록)으로 이어 가려면 처음에 이렇게 말해 주세요.
@@ -201,5 +212,5 @@ AI에게 그대로 말하면 돼요.
 
 ---
 
-기본 메뉴판을 먼저 빠르게 만든 뒤, 실제로 써 보며 구글 시트 연결, 시트 칸으로 언어 늘리기, 사장님 관리 화면, 빈 시트 자동 채우기까지 한 번에 하나씩 덧붙였어요. 전 과정은 [`docs/plan.md`](docs/plan.md)에 있어요.
+기본 메뉴판을 먼저 빠르게 만든 뒤, 실제로 써 보며 구글 시트 연결, 시트 칸으로 언어 늘리기, 사장님 관리 화면, 빈 시트 자동 채우기, 휴대폰으로 사진 올리기까지 한 번에 하나씩 덧붙였어요. 그다음 글자가 잘 읽히는지 대비를 재서 색을 고치고, 담기·시트 움직임과 누를 때의 반응을 다듬었어요. 전 과정은 [`docs/plan.md`](docs/plan.md)에 있어요.
 화면 속 가게 이름과 메뉴는 모두 예시 값이에요. 사진은 [Unsplash](https://unsplash.com/license) 무료 사진이며 작가 목록은 [`docs/assets/photos/CREDITS.md`](docs/assets/photos/CREDITS.md)에 있어요.
