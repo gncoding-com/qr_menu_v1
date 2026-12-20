@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>메뉴 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #F7F1E8; --card: #FFFFFF; --ink: #2B1E16; --sub: #8A7867; --desc: #6B5B4D;
+    --gold: #B8864B; --line: #E8DFD2; --empty: #EADFCF; --err: #B4452F;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Pretendard Variable', Pretendard, -apple-system, sans-serif; color: var(--ink); background: var(--bg); max-width: 480px; margin: 0 auto; min-height: 100vh; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; }
+  [hidden] { display: none !important; }
+
+  /* 들어가기 */
+  .gate { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 0 24px 80px; }
+  .gate h1 { font-size: 24px; font-weight: 700; margin-bottom: 8px; }
+  .gate p { font-size: 14px; line-height: 1.6; color: var(--desc); margin-bottom: 24px; }
+  .gate label { font-size: 13px; font-weight: 600; color: var(--sub); display: block; margin-bottom: 8px; }
+  .field { width: 100%; height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 0 14px; font-size: 16px; }
+  .field:focus { outline: 2px solid var(--gold); outline-offset: -1px; border-color: transparent; }
+  .primary { width: 100%; height: 52px; margin-top: 12px; border-radius: 14px; background: var(--gold); color: #fff; font-size: 16px; font-weight: 700; }
+  .primary:disabled { opacity: .6; }
+  .msg { min-height: 20px; margin-top: 10px; font-size: 13px; color: var(--err); }
+
+  /* 위 고정 줄 */
+  .top { position: sticky; top: 0; z-index: 20; height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: rgba(247, 241, 232, .92); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .top h1 { font-size: 17px; font-weight: 700; }
+  .top small { display: block; font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .top nav { display: flex; gap: 14px; }
+  .link { font-size: 14px; font-weight: 600; color: var(--desc); }
+  a.link { text-decoration: none; }
+
+  main { padding: 8px 20px 140px; }
+  .cat { display: flex; align-items: center; justify-content: space-between; margin: 24px 0 12px; }
+  .cat h2 { font-size: 18px; font-weight: 700; }
+  .cat h2.none { color: var(--sub); }
+  .moves { display: flex; gap: 6px; }
+  .mv { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; }
+  .mv:disabled { opacity: .35; cursor: default; }
+  .mv svg { width: 14px; height: 14px; stroke: var(--ink); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 10px; border: 1.5px solid transparent; transition: border-color .2s; }
+  .card.changed { border-color: rgba(184, 134, 75, .55); }
+  .card.err { border-color: var(--err); }
+  .r1 { display: flex; align-items: center; gap: 12px; }
+  .ph { width: 56px; height: 56px; border-radius: 10px; background: var(--empty) center / cover no-repeat; flex: none; }
+  .nm { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm.none { color: var(--sub); font-weight: 600; }
+  .r2 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin-top: 12px; }
+  .price { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--desc); }
+  .price input { width: 110px; height: 38px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 15px; font-weight: 700; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+  .sw { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--desc); cursor: pointer; }
+  .sw input { position: absolute; opacity: 0; pointer-events: none; }
+  .sw i { width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; transition: background .2s; }
+  .sw i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(43, 30, 22, .25); transition: transform .2s var(--ease); }
+  .sw input:checked + i { background: var(--gold); }
+  .sw input:checked + i::after { transform: translateX(18px); }
+  .sw input:focus-visible + i { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { height: 34px; padding: 0 11px; font-size: 12px; font-weight: 700; color: var(--desc); }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .more { margin-top: 12px; font-size: 13px; font-weight: 600; color: var(--gold); }
+  .detail { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+  .detail label { font-size: 12px; font-weight: 600; color: var(--sub); display: grid; gap: 5px; }
+  .detail input { height: 40px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .detail input:focus, .price input:focus { outline: 2px solid var(--gold); outline-offset: -1px; border-color: transparent; }
+  .del { justify-self: start; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--err); }
+  .add { width: 100%; height: 48px; border: 1.5px dashed #D9CBB6; border-radius: 14px; font-size: 14px; font-weight: 600; color: var(--desc); margin-bottom: 4px; }
+  .add.new { margin-top: 28px; }
+
+  /* 저장 바 */
+  .bar { position: fixed; z-index: 30; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); width: min(440px, calc(100% - 40px)); height: 56px; transform: translate(-50%, 140%); border-radius: 16px; background: var(--ink); color: var(--bg); display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 18px; box-shadow: 0 8px 24px rgba(43, 30, 22, .25); visibility: hidden; transition: transform .3s var(--ease), visibility 0s linear .3s; }
+  .bar.show { transform: translate(-50%, 0); visibility: visible; transition: transform .3s var(--ease); }
+  .bar span { font-size: 15px; font-weight: 600; }
+  .bar button { height: 40px; padding: 0 18px; border-radius: 12px; background: var(--gold); color: #fff; font-size: 15px; font-weight: 700; }
+  .bar button:disabled { opacity: .7; }
+  .toast { position: fixed; z-index: 70; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translate(-50%, 8px); width: max-content; max-width: calc(100% - 40px); background: rgba(43, 30, 22, .92); color: var(--bg); padding: 10px 18px; border-radius: 14px; font-size: 14px; font-weight: 600; line-height: 1.45; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.bad { background: rgba(180, 69, 47, .95); color: #fff; }
+  .loading { padding: 80px 0; text-align: center; font-size: 14px; color: var(--sub); }
+</style>
+</head>
+<body>
+
+<section class="gate" id="nourl" hidden>
+  <h1>메뉴 관리</h1>
+  <p>관리 주소가 아직 없어요. config.js의 ADMIN_URL에 Apps Script 웹 앱 주소를 넣어 주세요.</p>
+</section>
+
+<form class="gate" id="gate" hidden>
+  <h1>메뉴 관리</h1>
+  <p>가격·품절·메뉴를 여기서 고치면 구글 시트에 바로 저장돼요.</p>
+  <label for="pin">비밀번호</label>
+  <input class="field" id="pin" type="password" autocomplete="current-password" required>
+  <button class="primary" id="enter" type="submit">들어가기</button>
+  <div class="msg" id="gate-msg" role="alert"></div>
+</form>
+
+<div id="app" hidden>
+  <header class="top">
+    <div><h1>메뉴 관리</h1><small id="count"></small></div>
+    <nav><a class="link" href="../" target="_blank" rel="noopener">메뉴판 보기</a><button class="link" id="out" type="button">나가기</button></nav>
+  </header>
+  <main id="list"><div class="loading">불러오는 중…</div></main>
+  <div class="bar" id="bar"><span id="bar-text"></span><button type="button" id="save">저장하기</button></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../config.js"></script>
+<script>
+(() => {
+  const CFG = window.MENU_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const KEY = 'gn-admin-pin';
+  const SOLD = ['O', '0', '○', '품절'];
+  const UP = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>';
+  const DOWN = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+
+  let header = []; let orig = []; let stamp = ''; let list = []; let uid = 0;
+  let C = {}; // 칸 위치: cat, name, price, tag, sold, photo
+
+  // ---- 서버(Apps Script) ----
+  async function api(body) {
+    const res = await fetch(CFG.ADMIN_URL, { method: 'POST', body: JSON.stringify({ pin: sessionStorage.getItem(KEY) || '', ...body }) });
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  }
+
+  // ---- 칸 찾기 (메뉴판과 같은 규칙: '이름_ko'처럼 끝에 언어 코드, 예전 이름도) ----
+  const OLD = { '카테고리': ['cat', 'ko'], '영어 카테고리': ['cat', 'en'], '이름': ['name', 'ko'], '영어 이름': ['name', 'en'], '설명': ['desc', 'ko'], '영어 설명': ['desc', 'en'] };
+  const FIELD = { '카테고리': 'cat', '이름': 'name', '설명': 'desc' };
+  const colInfo = (h) => {
+    if (OLD[h]) return OLD[h];
+    const m = h.match(/^(카테고리|이름|설명)_([A-Za-z]{2,3}(?:-[A-Za-z0-9]+)?)$/);
+    return m ? [FIELD[m[1]], m[2].toLowerCase()] : null;
+  };
+  function findCols() {
+    const info = header.map(colInfo);
+    const firstName = info.findIndex((x) => x && x[0] === 'name');
+    const lang = firstName < 0 ? '' : info[firstName][1];
+    C = {
+      name: firstName,
+      cat: info.findIndex((x) => x && x[0] === 'cat' && x[1] === lang),
+      cats: info.map((x, i) => (x && x[0] === 'cat' ? i : -1)).filter((i) => i >= 0),
+      price: header.indexOf('가격'), tag: header.indexOf('표시'), sold: header.indexOf('품절'), photo: header.indexOf('사진'),
+    };
+  }
+  const val = (it, i) => (i < 0 ? '' : String(it.cells[i] ?? ''));
+
+  // ---- 불러오기 ----
+  async function load() {
+    $('list').innerHTML = '<div class="loading">불러오는 중…</div>';
+    let r;
+    try { r = await api({ action: 'load' }); } catch (e) { return toLogin('시트에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    if (!r.ok) return toLogin(r.error);
+    header = r.header; orig = r.rows; stamp = r.stamp;
+    findCols();
+    if (C.name < 0 || C.cat < 0) { $('list').innerHTML = '<div class="loading">시트 첫 번째 탭에서 이름·카테고리 칸을 찾지 못했어요.</div>'; return; }
+    list = orig.map((cells, i) => ({ id: ++uid, cells: cells.slice(), o: i, open: false }));
+    render(); updateBar();
+  }
+
+  function toLogin(msg) {
+    sessionStorage.removeItem(KEY);
+    $('app').hidden = true; $('gate').hidden = false;
+    $('gate-msg').textContent = msg || '';
+    $('enter').disabled = false; $('enter').textContent = '들어가기';
+    $('pin').value = ''; $('pin').focus();
+  }
+
+  $('gate').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pin = $('pin').value;
+    if (!pin) return;
+    $('enter').disabled = true; $('enter').textContent = '확인 중…'; $('gate-msg').textContent = '';
+    sessionStorage.setItem(KEY, pin);
+    let r;
+    try { r = await api({ action: 'load' }); } catch (err) { return toLogin('시트에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+    if (!r.ok) return toLogin(r.error);
+    $('gate').hidden = true; $('app').hidden = false;
+    header = r.header; orig = r.rows; stamp = r.stamp; findCols();
+    list = orig.map((cells, i) => ({ id: ++uid, cells: cells.slice(), o: i, open: false }));
+    render(); updateBar();
+  });
+
+  $('out').onclick = () => {
+    if (dirtyCount() && !confirm('저장하지 않은 내용이 있어요. 나갈까요?')) return;
+    list = []; toLogin('');
+  };
+
+  // ---- 그리기 ----
+  function groups() {
+    const g = [];
+    list.forEach((it) => { const k = val(it, C.cat).trim(); let x = g.find((y) => y.key === k); if (!x) g.push(x = { key: k, items: [] }); x.items.push(it); });
+    return g;
+  }
+  const photoNames = () => [...new Set([...orig, ...list.map((x) => x.cells)].map((r) => (C.photo < 0 ? '' : String(r[C.photo] || '').trim())).filter(Boolean))].sort();
+
+  function card(it, idx, n) {
+    const name = val(it, C.name).trim();
+    const ph = val(it, C.photo).trim();
+    const sold = SOLD.includes(val(it, C.sold).trim().toUpperCase());
+    const tag = val(it, C.tag).trim().toUpperCase();
+    const skip = new Set([C.price, C.tag, C.sold]);
+    const fields = header.map((h, i) => (skip.has(i) ? '' : `
+      <label>${esc(h || `${i + 1}번째 칸`)}<input data-c="${i}" value="${esc(val(it, i))}"${i === C.photo ? ' list="photos"' : ''}${i === C.name ? ' data-name' : ''}></label>`)).join('');
+    return `
+    <article class="card${changed(it) ? ' changed' : ''}" data-id="${it.id}">
+      <div class="r1">
+        <div class="ph"${ph ? ` style="background-image:url('../photos/${encodeURI(ph).replace(/'/g, '%27')}')"` : ''}></div>
+        <div class="nm${name ? '' : ' none'}">${esc(name || '새 메뉴')}</div>
+        <div class="moves"><button type="button" class="mv" data-a="up" aria-label="위로"${idx === 0 ? ' disabled' : ''}>${UP}</button><button type="button" class="mv" data-a="down" aria-label="아래로"${idx === n - 1 ? ' disabled' : ''}>${DOWN}</button></div>
+      </div>
+      <div class="r2">
+        ${C.price < 0 ? '' : `<label class="price">가격 <input data-c="${C.price}" inputmode="numeric" value="${esc(val(it, C.price))}"> 원</label>`}
+        ${C.sold < 0 ? '' : `<label class="sw"><input type="checkbox" data-a="sold"${sold ? ' checked' : ''}><i></i>품절</label>`}
+        ${C.tag < 0 ? '' : `<div class="seg" role="group" aria-label="표시">${[['', '없음'], ['BEST', 'BEST'], ['NEW', 'NEW']].map(([v, t]) => `<button type="button" data-a="tag" data-v="${v}" class="${(tag === v || (!v && tag !== 'BEST' && tag !== 'NEW')) ? 'on' : ''}">${t}</button>`).join('')}</div>`}
+      </div>
+      <button type="button" class="more" data-a="more">${it.open ? '접기' : '자세히'}</button>
+      <div class="detail"${it.open ? '' : ' hidden'}>${fields}
+        <button type="button" class="del" data-a="del">이 메뉴 지우기</button>
+      </div>
+    </article>`;
+  }
+
+  function render() {
+    const g = groups();
+    $('count').textContent = `메뉴 ${list.length}개`;
+    $('list').innerHTML = `<datalist id="photos">${photoNames().map((p) => `<option value="${esc(p)}">`).join('')}</datalist>` + g.map((x, gi) => `
+      <section data-cat="${esc(x.key)}">
+        <div class="cat"><h2 class="${x.key ? '' : 'none'}">${esc(x.key || '카테고리 없음')}</h2>
+          <div class="moves"><button type="button" class="mv" data-a="cup" aria-label="카테고리 위로"${gi === 0 ? ' disabled' : ''}>${UP}</button><button type="button" class="mv" data-a="cdown" aria-label="카테고리 아래로"${gi === g.length - 1 ? ' disabled' : ''}>${DOWN}</button></div>
+        </div>
+        ${x.items.map((it, i) => card(it, i, x.items.length)).join('')}
+        <button type="button" class="add" data-a="add">+ 이 카테고리에 메뉴 추가</button>
+      </section>`).join('') + '<button type="button" class="add new" data-a="addnew">+ 새 카테고리에 메뉴 추가</button>';
+  }
+
+  // ---- 바뀐 곳 세기 ----
+  const same = (a, b) => a.length === b.length && a.every((x, i) => String(x ?? '') === String(b[i] ?? ''));
+  const changed = (it) => it.o === null || !same(it.cells, orig[it.o]);
+  function dirtyCount() {
+    let n = 0;
+    list.forEach((it) => { if (changed(it)) n++; });
+    const kept = list.filter((it) => it.o !== null).map((it) => it.o);
+    n += orig.length - kept.length; // 지운 메뉴
+    if (kept.some((o, i) => i > 0 && o < kept[i - 1])) n++; // 순서
+    return n;
+  }
+  function updateBar() {
+    const n = dirtyCount();
+    $('bar').classList.toggle('show', n > 0);
+    if (n) $('bar-text').textContent = `바뀐 곳 ${n}개`;
+  }
+
+  let toastT;
+  function toast(msg, bad, ms) {
+    const t = $('toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms || 2500);
+  }
+
+  // ---- 고치기 ----
+  const byId = (id) => list.find((x) => x.id === Number(id));
+  function moveIn(it, d) {
+    const k = val(it, C.cat).trim();
+    const same = list.filter((x) => val(x, C.cat).trim() === k);
+    const j = same.indexOf(it) + d;
+    if (j < 0 || j >= same.length) return;
+    const a = list.indexOf(it); const b = list.indexOf(same[j]);
+    [list[a], list[b]] = [list[b], list[a]];
+  }
+  function moveCat(key, d) {
+    const g = groups(); const i = g.findIndex((x) => x.key === key); const j = i + d;
+    if (i < 0 || j < 0 || j >= g.length) return;
+    [g[i], g[j]] = [g[j], g[i]];
+    list = g.flatMap((x) => x.items);
+  }
+  function addTo(key) {
+    const g = groups().find((x) => x.key === key);
+    const base = g && g.items[0];
+    const cells = header.map((_, i) => (base && C.cats.includes(i) ? base.cells[i] : ''));
+    const it = { id: ++uid, cells, o: null, open: true };
+    const last = g ? list.indexOf(g.items[g.items.length - 1]) : list.length - 1;
+    list.splice(last + 1, 0, it);
+    return it;
+  }
+  function focusName(it) {
+    const el = document.querySelector(`.card[data-id="${it.id}"] input[data-name]`);
+    if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); }
+  }
+  function markCard(it) { const el = document.querySelector(`.card[data-id="${it.id}"]`); if (el) el.classList.toggle('changed', changed(it)); }
+
+  $('list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-a]'); if (!b || b.tagName === 'INPUT') return;
+    const a = b.dataset.a; const cardEl = b.closest('.card'); const it = cardEl && byId(cardEl.dataset.id);
+    const sec = b.closest('section'); const key = sec ? sec.dataset.cat : '';
+    if (a === 'up' || a === 'down') { moveIn(it, a === 'up' ? -1 : 1); render(); }
+    else if (a === 'cup' || a === 'cdown') { moveCat(key, a === 'cup' ? -1 : 1); render(); }
+    else if (a === 'tag') { it.cells[C.tag] = b.dataset.v; cardEl.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b)); markCard(it); }
+    else if (a === 'more') { it.open = !it.open; cardEl.querySelector('.detail').hidden = !it.open; b.textContent = it.open ? '접기' : '자세히'; }
+    else if (a === 'del') { const nm = val(it, C.name).trim() || '새 메뉴'; if (!confirm(`${nm}을(를) 지울까요?`)) return; list.splice(list.indexOf(it), 1); render(); }
+    else if (a === 'add') { const n = addTo(key); render(); focusName(n); }
+    else if (a === 'addnew') { const n = { id: ++uid, cells: header.map(() => ''), o: null, open: true }; list.push(n); render(); focusName(n); }
+    updateBar();
+  });
+  $('list').addEventListener('input', (e) => {
+    const el = e.target; const cardEl = el.closest('.card'); if (!cardEl) return;
+    const it = byId(cardEl.dataset.id);
+    if (el.dataset.a === 'sold') {
+      const was = it.o === null ? '' : String(orig[it.o][C.sold] ?? '');
+      it.cells[C.sold] = el.checked ? (SOLD.includes(was.trim().toUpperCase()) ? was : 'O') : (SOLD.includes(was.trim().toUpperCase()) ? '' : was);
+    } else if (el.dataset.c !== undefined) {
+      const c = Number(el.dataset.c);
+      if (c === C.price) { const d = el.value.replace(/[^\d]/g, ''); if (d !== el.value) el.value = d; }
+      it.cells[c] = el.value;
+      if (c === C.name) { const nm = cardEl.querySelector('.nm'); nm.textContent = el.value.trim() || '새 메뉴'; nm.classList.toggle('none', !el.value.trim()); }
+    }
+    cardEl.classList.remove('err');
+    markCard(it); updateBar();
+  });
+  // 카테고리·사진 칸은 다 쓰고 나왔을 때 다시 그린다 (쓰는 도중에 카드가 옮겨 가지 않게)
+  $('list').addEventListener('change', (e) => {
+    const c = Number(e.target.dataset.c);
+    if (e.target.dataset.c !== undefined && (c === C.cat || c === C.photo)) { const id = e.target.closest('.card').dataset.id; render(); updateBar(); const el = document.querySelector(`.card[data-id="${id}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
+  });
+
+  // ---- 저장 ----
+  $('save').onclick = async () => {
+    document.querySelectorAll('.card.err').forEach((x) => x.classList.remove('err'));
+    const empty = list.filter((it) => !val(it, C.name).trim() || !val(it, C.cat).trim());
+    const seen = new Map(); let dup = null;
+    list.forEach((it) => { const k = val(it, C.name).trim(); if (!k) return; if (seen.has(k)) dup = dup || [seen.get(k), it]; else seen.set(k, it); });
+    const bad = empty.length ? empty : dup;
+    if (bad) {
+      bad.forEach((it) => { if (!it.open) it.open = true; });
+      render(); updateBar();
+      bad.forEach((it) => { const el = document.querySelector(`.card[data-id="${it.id}"]`); if (el) el.classList.add('err'); });
+      const el = document.querySelector(`.card[data-id="${bad[0].id}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return toast(empty.length ? '이름과 카테고리를 채워 주세요.' : `이름이 같은 메뉴가 있어요: ${val(dup[0], C.name).trim()}`, true, 3500);
+    }
+    const btn = $('save'); btn.disabled = true; btn.textContent = '저장 중…';
+    let r;
+    try { r = await api({ action: 'save', rows: list.map((it) => it.cells.map((x) => String(x ?? ''))), stamp }); } catch (e) { r = { ok: false, error: '시트에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.' }; }
+    btn.disabled = false; btn.textContent = '저장하기';
+    if (r.ok) { toast('저장했어요. 메뉴판에는 몇 초 뒤에 보여요.'); return load(); }
+    if (r.code === 'pin' || r.code === 'locked' || r.code === 'setup') return toLogin(r.error);
+    if (r.code === 'changed') { if (confirm(`${r.error}\n지금 다시 불러오면 여기서 고친 내용은 사라져요. 다시 불러올까요?`)) load(); return; }
+    toast(r.error || '저장하지 못했어요.', true, 3500);
+  };
+
+  window.addEventListener('beforeunload', (e) => { if (list.length && dirtyCount()) { e.preventDefault(); e.returnValue = ''; } });
+
+  // ---- 시작 ----
+  if (!CFG.ADMIN_URL) { $('nourl').hidden = false; return; }
+  if (sessionStorage.getItem(KEY)) { $('app').hidden = false; load(); } else toLogin('');
+})();
+</script>
+</body>
+</html>
