@@ -1,0 +1,13 @@
+카테고리,영어 카테고리,이름,영어 이름,설명,영어 설명,가격,사진,표시,품절
+커피,Coffee,아메리카노,Americano,고소한 견과류 향의 기본 커피,Our house blend with nutty notes,4500,americano.jpg,BEST,
+커피,Coffee,카페라떼,Caffè Latte,부드러운 우유와 에스프레소,Espresso with silky steamed milk,5000,latte.jpg,,
+커피,Coffee,바닐라빈 라떼,Vanilla Bean Latte,직접 만든 바닐라빈 시럽,House-made vanilla bean syrup,5800,vanilla-latte.jpg,NEW,
+커피,Coffee,아인슈페너,Einspänner,진한 커피 위에 달콤한 크림,Strong coffee topped with sweet cream,6000,einspanner.jpg,BEST,
+논커피,Non-coffee,말차 라떼,Matcha Latte,쌉쌀한 제주 말차와 우유,Jeju matcha with milk,5800,matcha-latte.jpg,,
+논커피,Non-coffee,딸기 라떼,Strawberry Latte,생딸기를 갈아 넣은 계절 메뉴,"Seasonal, made with fresh strawberries",6300,strawberry-latte.jpg,NEW,O
+논커피,Non-coffee,초코 라떼,Chocolate Latte,진한 다크 초콜릿,Rich dark chocolate,5500,choco-latte.jpg,,
+티,Tea,얼그레이,Earl Grey,베르가못 향의 홍차,Black tea with bergamot,5000,earl-grey.jpg,,
+티,Tea,유자차,Yuja Tea,직접 담근 유자청,House-made citron tea,5500,yuja-tea.jpg,,
+디저트,Dessert,바스크 치즈케이크,Basque Cheesecake,겉은 그을리고 속은 촉촉하게,"Burnt outside, creamy inside",6500,basque.jpg,BEST,
+디저트,Dessert,버터 크루아상,Butter Croissant,매일 아침 굽는 크루아상,Baked fresh every morning,4200,croissant.jpg,,
+디저트,Dessert,소금빵,Salt Bread,버터 풍미에 소금 한 꼬집,Buttery roll with a pinch of salt,3800,salt-bread.jpg,,O
